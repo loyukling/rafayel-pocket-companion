@@ -1,4 +1,4 @@
-# 🐚 Rafayel Pocket Companion | 祁煜・口袋陪伴
+# 🐚 Rafayel Pocket Companion | 傲嬌碎嘴魚・口袋陪伴
 
 A Rafayel-inspired digital companion combining Notion productivity, AI companionship, serverless architecture and privacy-conscious session management.
 
