@@ -3,9 +3,9 @@
   'use strict';
   const id = name => document.getElementById(name);
   const KEY = 'rafayel-phase4-memory-v1';
-  const defaults = () => ({ enabled: true, style: 'playful', routine: 'balanced', days: 0, lastDay: '', badges: 0 });
+  const defaults = () => ({ enabled: true, style: 'playful', days: 0, lastDay: '', badges: 0 });
   const feelings = [['none','不想回答／清除心情'],['good','還不錯'],['neutral','普普通通'],['tired','有點累'],['stressed','壓力有點大']];
-  const routines = [['balanced','工作與生活平衡'],['study','讀書與學習'],['work','工作與專注'],['rest','休息與放鬆']];
+  const routines = { balanced:'工作與生活平衡', study:'讀書與學習', work:'工作與專注', rest:'休息與放鬆' };
   const choiceButtons = (prefix, options) => options.map(([value, label]) =>
     `<button type="button" id="${prefix}-${value}" aria-pressed="false">${label}</button>`).join('');
   function choiceState(prefix, options, selected) {
@@ -25,13 +25,12 @@
       const result = defaults();
       if (v?.enabled === false) result.enabled = false;
       else {
-        if (routines.some(([value]) => value === v?.routine)) result.routine = v.routine;
         if (Number.isSafeInteger(v?.days) && v.days >= 0) result.days = Math.min(v.days, 36500);
         if (typeof v?.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.lastDay)) result.lastDay = v.lastDay;
         if (Number.isSafeInteger(v?.badges) && v.badges >= 0 && v.badges <= 7) result.badges = v.badges;
       }
-      // Retire previous voice settings and pin the personality to playful, preserving routine and milestones.
-      if (v && (Object.prototype.hasOwnProperty.call(v, 'voice') || (v.enabled !== false && v.style !== 'playful'))) {
+      // Retire manual routine and voice preferences; preserve the fixed style and scrapbook.
+      if (v && (Object.prototype.hasOwnProperty.call(v, 'voice') || Object.prototype.hasOwnProperty.call(v, 'routine') || (v.enabled !== false && v.style !== 'playful'))) {
         try { localStorage.setItem(KEY, JSON.stringify(result.enabled ? result : { enabled: false })); }
         catch { storageOK = false; }
       }
@@ -40,6 +39,7 @@
   }
   let memory = read();
   let feeling = '', recovery = false, quote = 0;
+  let focusIntent = '', afterFocus = false, taskState = 'unknown', adaptiveMode = 'balanced';
   const panel = document.createElement('section');
   panel.innerHTML = `<h2>🐚 私人陪伴</h2>
     <p id="p4greeting"></p>
@@ -54,8 +54,10 @@
     <p id="p4affinity"></p><p id="p4badges"></p>
     <details><summary>個人陪伴設定與記憶</summary>
       <p>對話風格：<strong id="p4style">傲嬌碎嘴魚</strong></p>
-      <p id="p4routineLabel">偏好的日常陪伴</p>
-      <div id="p4routine" class="p4choices" role="group" aria-labelledby="p4routineLabel">${choiceButtons('p4routine', routines)}</div>
+      <p>自動日常陪伴：<strong id="p4routine"></strong></p>
+      <p id="p4routineReason" role="status"></p>
+      <p><small id="p4aiStatus" role="status"></small></p>
+      <button type="button" id="p4aiEnable" hidden>啟用裝置 AI（可能需要下載模型）</button>
       <p><label><input type="checkbox" id="p4remember"> 記住非敏感的偏好與紀念冊</label></p>
       <button type="button" id="p4clearMemory">清除陪伴記憶</button>
       <p id="p4memoryStatus" role="status"></p>
@@ -79,10 +81,121 @@
   }
   function settings() {
     setText('p4style', '傲嬌碎嘴魚');
-    choiceState('p4routine', routines, memory.routine);
     id('p4remember').checked = memory.enabled;
     memoryStatus();
   }
+  // Local context is authoritative for explicit activity and rest. The model may only
+  // classify ambiguous idle situations, with no task titles, IDs, keys, or feelings.
+  function contextMode() {
+    const hour = new Date().getHours();
+    const mood = id('p3mood').dataset.visualMood;
+    if (recovery || ['tired','stressed'].includes(feeling)) return {mode:'rest', reason:'依妳的休息需求調整'};
+    if (afterFocus || ['concern','rest'].includes(mood) || focusIntent === 'rest') return {mode:'rest', reason:'現在適合喘口氣'};
+    if (focusIntent === 'study') return {mode:'study', reason:'依讀書模式調整'};
+    if (focusIntent === 'work') return {mode:'work', reason:'依工作模式調整'};
+    if (taskState === 'complete') return {mode:'rest', reason:'目前 Notion 任務皆已完成'};
+    if (hour >= 23 || hour < 6) return {mode:'rest', reason:'夜深了，先留點時間給自己'};
+    const period = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+    return {mode:'balanced', reason:'依目前時段與任務狀態自動調整', key:period+'|'+taskState, period, tasks:taskState};
+  }
+  const model = window.LanguageModel;
+  const modelOptions = {
+    expectedInputs:[{type:'text',languages:['en']}],
+    expectedOutputs:[{type:'text',languages:['en']}]
+  };
+  let availability = model?.availability && model?.create ? 'checking' : 'unavailable';
+  let request = null, requestKey = '', attempted = false, suggestion = '', modelFailed = false;
+  let download = null, progress = '';
+  function cancelRequest() {
+    if (request) { request.abort(); request = null; }
+  }
+  function paintModelStatus() {
+    const button = id('p4aiEnable');
+    button.hidden = !download && availability !== 'downloadable' && availability !== 'downloading';
+    setText('p4aiEnable', download ? '取消啟用裝置 AI' : '啟用裝置 AI（可能需要下載模型）');
+    const text = download ? '裝置 AI 準備中' + progress + '；仍可自動陪伴。' :
+      availability === 'available' ? (modelFailed ? '裝置 AI 暫時無法判斷，已使用本機規則。' : '裝置 AI 可用：情境不明確時在本機判斷。') :
+      availability === 'checking' ? '正在確認裝置 AI；先使用本機規則。' :
+      ['downloadable','downloading'].includes(availability) ? '本機規則已啟用；如需裝置 AI，可選擇下載模型。' :
+      '此裝置不支援或尚未提供裝置 AI；使用本機規則自動陪伴。';
+    setText('p4aiStatus', text);
+  }
+  async function checkModel() {
+    if (!model?.availability || !model?.create) return;
+    try {
+      const status = await model.availability(modelOptions);
+      availability = ['available','downloadable','downloading'].includes(status) ? status : 'unavailable';
+    } catch { availability = 'unavailable'; }
+    render();
+  }
+  async function classify(context) {
+    const key = context.key;
+    const controller = new AbortController();
+    request = controller;
+    let session;
+    try {
+      // The only inputs are enumerated time period and coarse task status.
+      // The response is restricted and validated; the model has no tools or network access.
+      const candidates = context.tasks === 'pending' ? ['balanced','work','rest'] : ['balanced','rest'];
+      session = await model.create({...modelOptions, signal:controller.signal});
+      if (controller.signal.aborted) return;
+      const result = await session.prompt(
+        'Choose a supportive companion mode from '+candidates.join(', ')+'. Time period: '+context.period+
+        '. Task status: '+context.tasks+'. There is no active focus timer. Do not infer emotions. Prefer balanced unless rest or focus support clearly fits; never pressure the user. Output a JSON string.',
+        {responseConstraint:{type:'string',enum:candidates},signal:controller.signal});
+      if (controller.signal.aborted || request !== controller || requestKey !== key) return;
+      const value = JSON.parse(result);
+      if (!candidates.includes(value)) throw Error('Unexpected mode');
+      suggestion = value;
+      modelFailed = false;
+      render();
+    } catch {
+      if (!controller.signal.aborted && request === controller) { modelFailed = true; render(); }
+    } finally {
+      try { session?.destroy(); } catch {}
+      if (request === controller) request = null;
+    }
+  }
+  function updateRoutine() {
+    const context = contextMode();
+    const key = context.key || '';
+    if (key !== requestKey) {
+      cancelRequest();
+      requestKey = key; attempted = false; suggestion = ''; modelFailed = false;
+    }
+    adaptiveMode = key && suggestion ? suggestion : context.mode;
+    setText('p4routine', routines[adaptiveMode]);
+    id('p4routine').dataset.mode = adaptiveMode;
+    setText('p4routineReason', key && suggestion ? '依裝置 AI 判斷（僅限本機情境）' : context.reason);
+    paintModelStatus();
+    if (key && !document.hidden && availability === 'available' && !attempted) {
+      attempted = true;
+      void classify(context);
+    }
+  }
+  id('p4aiEnable').onclick = async () => {
+    if (download) { download.abort(); return; }
+    if (!['downloadable','downloading'].includes(availability) || !model?.create) return;
+    // Only a user click can initiate a potentially large model download.
+    const controller = new AbortController();
+    download = controller; progress = ''; paintModelStatus();
+    let session;
+    try {
+      session = await model.create({...modelOptions,signal:controller.signal,monitor(m) {
+        m.addEventListener('downloadprogress', event => {
+          if (download !== controller || controller.signal.aborted) return;
+          if (Number.isFinite(event.loaded)) progress = ' ' + Math.round(Math.max(0,Math.min(1,event.loaded))*100) + '%';
+          paintModelStatus();
+        });
+      }});
+      if (!controller.signal.aborted) { availability = 'available'; attempted = false; }
+    } catch {} finally {
+      try { session?.destroy(); } catch {}
+      if (download === controller) { download = null; progress = ''; }
+      render();
+      void checkModel();
+    }
+  };
   function timeGreeting() {
     const hour = new Date().getHours();
     if (hour >= 5 && hour < 12) return '早安，保鏢小姐。先吃點早餐，再慢慢開始今天。';
@@ -101,20 +214,20 @@
     const variant = memory.style === 'gentle' ? 1 : memory.style === 'concise' ? 2 : 0;
     if (recovery) return responses.recovery[variant];
     if (feeling && responses[feeling]) return responses[feeling][variant];
-    if (memory.style === 'playful' && memory.days >= 7 && quote % 3 === 2) return '送妳一片想像中的藍色海浪。今天也記得為自己留一點空間。';
-    if (memory.style === 'playful' && memory.days >= 3 && quote % 3 === 1) return '這是我們的海洋小日記。平凡的一天，照樣值得紀念。';
-    if (memory.days >= 1 && quote % 3 === 0 && memory.style === 'playful') return '哼，來領一朵小浪花吧。今天不用證明什麼，照妳自己的步調就好。';
+    if (adaptiveMode === 'balanced' && memory.style === 'playful' && memory.days >= 7 && quote % 3 === 2) return '送妳一片想像中的藍色海浪。今天也記得為自己留一點空間。';
+    if (adaptiveMode === 'balanced' && memory.style === 'playful' && memory.days >= 3 && quote % 3 === 1) return '這是我們的海洋小日記。平凡的一天，照樣值得紀念。';
+    if (adaptiveMode === 'balanced' && memory.days >= 1 && quote % 3 === 0 && memory.style === 'playful') return '哼，來領一朵小浪花吧。今天不用證明什麼，照妳自己的步調就好。';
     const routine = {
       balanced: ['先選一件想做的事，再安排一點自己的時間。','慢慢來，工作和生活都值得被照顧。','依自己的步調就好。'],
       study: ['今天想讀書？先挑一小段，讀得懂比讀得多重要。','挑一個小主題慢慢學，記得安排休息。','先讀一小段，再休息。'],
       work: ['先挑一件最重要的事吧，剩下的慢慢來。','專心處理眼前一件事，就已經很棒了。','先做一件小事。'],
       rest: ['今天也可以什麼都不趕。泡杯茶、聽聽海風吧。','留一段沒有任務的時間，好好休息。','給自己一點休息時間。']
     };
-    return routine[memory.routine][variant];
+    return routine[adaptiveMode][variant];
   }
   function render() {
     choiceState('p4feeling', feelings, feeling || 'none');
-    choiceState('p4routine', routines, memory.routine);
+    updateRoutine();
     setText('p4greeting', timeGreeting());
     setText('p4dialogue', respond());
     setText('p4recoveryStatus', recovery ? '復原模式已開啟：不催促完成任務。保留原本的專注計時、Notion 同步與統計。若需要，請自行暫停計時。' :
@@ -157,13 +270,6 @@
   }
   id('p4talk').onclick = () => { rememberVisit(); quote++; render(); };
   id('p4recovery').onchange = () => setRecovery(id('p4recovery').checked);
-  for (const [value] of routines) {
-    id('p4routine-' + value).onclick = () => {
-      memory.routine = value;
-      if (memory.enabled) persist();
-      render();
-    };
-  }
   id('p4remember').onchange = () => {
     const enabled = id('p4remember').checked;
     if (!enabled) memory = { ...defaults(), enabled: false };
@@ -183,20 +289,37 @@
   };
   window.addEventListener('rafayel:celebration', () => { rememberVisit('task'); render(); });
   window.addEventListener('rafayel:focus', event => {
-    if (event.detail?.action !== 'finish') return;
-    if (['work','study'].includes(event.detail.mode)) rememberVisit('focus');
+    const {action, mode} = event.detail || {};
+    if (['mode','start'].includes(action) && ['work','study','rest'].includes(mode)) {
+      focusIntent = mode; afterFocus = false;
+    } else if (action === 'stop') { focusIntent = ''; afterFocus = false; }
+    else if (action === 'finish') {
+      focusIntent = ''; afterFocus = ['work','study'].includes(mode);
+      if (afterFocus) rememberVisit('focus');
+    }
     render();
   });
-  window.addEventListener('rafayel:rested', () => { rememberVisit('rest'); render(); });
+  window.addEventListener('rafayel:visual-mood', () => render());
+  window.addEventListener('rafayel:tasks', event => {
+    const tasks = event.detail?.tasks;
+    if (!Array.isArray(tasks)) return;
+    // Reduce to a coarse state immediately. Never copy or retain task text or IDs.
+    taskState = !tasks.length ? 'empty' : tasks.every(task => task?.checked === true) ? 'complete' : 'pending';
+    render();
+  });
+  window.addEventListener('rafayel:sync-failed', () => { taskState = 'unknown'; render(); });
+  window.addEventListener('rafayel:rested', () => { afterFocus = false; if (focusIntent === 'rest') focusIntent = ''; rememberVisit('rest'); render(); });
   window.addEventListener('rafayel:locked', () => {
-    feeling = '';
+    feeling = ''; taskState = 'unknown';
+    cancelRequest(); requestKey = ''; suggestion = ''; attempted = false;
     if (recovery) setRecovery(false); else render();
   });
   window.addEventListener('storage', event => {
     if (event.key !== KEY && event.key !== null) return;
     memory = read(); settings(); render();
   });
-  setInterval(() => setText('p4greeting',timeGreeting()), 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) setText('p4greeting',timeGreeting()); });
-  settings(); render();
+  setInterval(() => { if (!document.hidden) render(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  window.addEventListener('pagehide', () => { cancelRequest(); if (download) download.abort(); attempted = false; });
+  settings(); render(); void checkModel();
 })();

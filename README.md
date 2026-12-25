@@ -38,8 +38,9 @@ The daily counters reset at browser-local midnight. These are observed completio
 
 | Feature | Behaviour |
 | --- | --- |
-| Companion memory | Uses the fixed 傲嬌碎嘴魚 personality and stores the general routine preference, aggregate companionship days and earned milestone flags. Mood check-in and routine choices use buttons rather than dropdowns. Can be disabled or cleared in 個人陪伴設定與記憶. |
+| Companion memory | Uses the fixed 傲嬌碎嘴魚 personality; stores aggregate companionship days and earned milestone flags. Mood check-in is optional; daily companionship mode is automatic. Can be disabled or cleared in 個人陪伴設定與記憶. |
 | Affinity / ocean scrapbook | Unfolds original dialogue at 1, 3 and 7 cumulative companionship days. An explicit dialogue interaction, completed task/focus session or acknowledged rest can mark the day once. No streak requirement, penalties, or dependency on productivity. |
+| Adaptive daily companionship | Selects study, work, rest or balance from explicit focus activity, rest reminders, optional check-ins, local time and coarse Notion completion state. When supported, the browser's on-device Prompt API classifies ambiguous idle contexts using only time period and coarse task status; otherwise deterministic local rules apply. Model download is optional and user-initiated. The model cannot change tasks or timers. |
 | Time-aware dialogue | Morning, afternoon, evening and late-night greetings use the browser's local time. |
 | Emotional check-in | An optional self-reported feeling changes the companion's response. No inferred or diagnosed emotional state. The choice is held in page memory only. |
 | Recovery mode | Manually enable softer Phase 3 and Phase 4 dialogue without changing Notion, clearing tasks, or interrupting the original focus timer. Disable whenever you want. The choice is cleared on refresh/lock. |
@@ -95,7 +96,7 @@ Keep Notion integration tokens and backend secrets in Cloudflare Worker secrets,
 
 Phase 3 stores only the current browser-local date and numeric daily completion/focus totals in `rafayel-phase3-stats-v1`. Notion task IDs and checked states are compared in memory only; task titles, IDs, dialogue and credentials are not added to this storage record. Clear today's statistics with 清除今日統計. Existing local task/shortcut storage and the session-only key are unchanged.
 
-Phase 4 stores only controlled preference values, an enable/disable setting, cumulative companionship days, last marked local date, and milestone flags in `rafayel-phase4-memory-v1`. The user can disable or clear this independent record. A disabled record retains only the opt-out flag. Emotional check-ins and recovery mode are not persisted; lock/refresh clears them. All companion dialogue is text-only. Legacy voice-speed preferences are removed while other memory is retained. No new external network requests are introduced.
+Phase 4 stores only the fixed style, an enable/disable setting, cumulative companionship days, last marked local date, and milestone flags in `rafayel-phase4-memory-v1`. The user can disable or clear this independent record. A disabled record retains only the opt-out flag. Emotional check-ins and recovery mode are not persisted; lock/refresh clears them. All companion dialogue is text-only. Legacy manual routine and voice-speed preferences are removed while scrapbook memory is retained. Adaptive context and model output are held only in page memory. The application makes no new external requests; the optional browser model may require its own download.
 
 ## Roadmap
 

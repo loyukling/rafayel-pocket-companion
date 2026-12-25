@@ -79,6 +79,7 @@ function setup(shared = {}) {
     static now() { return data.now; }
   }
   const window = events({});
+  if (shared.model) window.LanguageModel = shared.model;
   const motion=events({matches:shared.reduced===true});
   window.matchMedia=query=>query.includes('reduced-motion')?motion:{matches:false};
   const audioAccess = [];
@@ -119,7 +120,7 @@ function setup(shared = {}) {
     }
     await flush();
   };
-  return { id, data, login, refresh, flush, advance, stats: () => JSON.parse(data.local.get(STATS) || '{}'), run: code => vm.runInContext(code, context), window, document, motion, audioAccess, reload: () => setup({ data, reduced:shared.reduced }) };
+  return { id, data, login, refresh, flush, advance, stats: () => JSON.parse(data.local.get(STATS) || '{}'), run: code => vm.runInContext(code, context), window, document, motion, audioAccess, reload: () => setup({ data, reduced:shared.reduced, model:shared.model }) };
 }
 test('authenticated initial progress, double refresh session persistence, no false celebration', async () => {
   let app = setup(); await app.login();
@@ -211,35 +212,94 @@ const MEMORY = 'rafayel-phase4-memory-v1';
 const readMemory = app => JSON.parse(app.data.local.get(MEMORY) || 'null');
 function change(app, name, value) { app.id(name+'-'+(value||'none')).click(); }
 function selected(app, name, value) { return app.id(name+'-'+(value||'none')).getAttribute('aria-pressed') === 'true'; }
-test('Phase 4: persistent controlled preferences and opt-out/clear', async () => {
+const routineMode = app => app.id('p4routine').dataset.mode;
+test('Phase 4: automatic routine, fixed personality, memory opt-out and clear', async () => {
   let app = setup();
-  change(app,'p4routine','study');
-  assert.match(app.id('p4dialogue').textContent,/先挑一小段/);
-  assert.deepEqual(Object.keys(readMemory(app)).sort(),['badges','days','enabled','lastDay','routine','style']);
-  app = app.reload();
+  assert.equal(routineMode(app),'balanced');
+  assert.equal(app.id('p4routine-study'),undefined);
   assert.equal(app.id('p4style').textContent,'傲嬌碎嘴魚');
-  assert.doesNotMatch(scripts.join('\n'), /<select\b/i);
+  app.run("mode('study')");
+  assert.equal(routineMode(app),'study');
+  assert.match(app.id('p4dialogue').textContent,/先挑一小段/);
+  assert.equal(readMemory(app),null);
+  app.id('p4talk').onclick();
+  assert.deepEqual(Object.keys(readMemory(app)).sort(),['badges','days','enabled','lastDay','style']);
+  app = app.reload();
+  assert.equal(routineMode(app),'balanced');
   assert.equal(readMemory(app).style,'playful');
-  assert(selected(app,'p4routine','study'));
   app.id('p4remember').checked = false; app.id('p4remember').onchange();
   assert.deepEqual(readMemory(app),{enabled:false});
-  change(app,'p4routine','work');
+  app.run("mode('work')");
+  assert.equal(routineMode(app),'work');
   app.id('p4talk').onclick();
   assert.deepEqual(readMemory(app),{enabled:false});
   app = app.reload();
   assert.equal(app.id('p4remember').checked,false);
-  assert(selected(app,'p4routine','balanced'));
+  assert.equal(routineMode(app),'balanced');
   app.id('p4remember').checked = true; app.id('p4remember').onchange();
   app.id('p4clearMemory').onclick(); assert.equal(readMemory(app),null);
-  assert.equal(app.id('p4style').textContent,'傲嬌碎嘴魚');
 });
-test('Phase 4: retired personality selection migrates without losing routine or milestones', () => {
+test('Phase 4: retired routine and personality migrate without losing milestones', () => {
   let app=setup();
   app.data.local.set(MEMORY, JSON.stringify({enabled:true,style:'concise',routine:'work',days:7,lastDay:'2026-12-24',badges:3}));
   app=app.reload();
   assert.equal(app.id('p4style').textContent,'傲嬌碎嘴魚');
-  assert(selected(app,'p4routine','work'));
-  assert.deepEqual(readMemory(app), {enabled:true,style:'playful',routine:'work',days:7,lastDay:'2026-12-24',badges:3});
+  assert.equal(routineMode(app),'balanced');
+  assert.deepEqual(readMemory(app), {enabled:true,style:'playful',days:7,lastDay:'2026-12-24',badges:3});
+});
+test('Automatic companionship: focus, rest, task state, optional mood and lock', async () => {
+  const app=setup(); await app.login();
+  assert.equal(routineMode(app),'balanced');
+  app.run("mode('work');start()"); assert.equal(routineMode(app),'work');
+  app.run("mode('study');start()"); assert.equal(routineMode(app),'study');
+  change(app,'p4feeling','tired'); assert.equal(routineMode(app),'rest');
+  change(app,'p4feeling',''); assert.equal(routineMode(app),'study');
+  await app.advance(25*60000); assert.equal(routineMode(app),'rest');
+  app.id('p3rest').onclick(); assert.equal(routineMode(app),'balanced');
+  app.data.tasks.forEach(t=>t.checked=true); await app.refresh();
+  assert.equal(routineMode(app),'rest');
+  app.id('lockNotion').onclick(); assert.equal(routineMode(app),'balanced');
+  await app.advance(14*3600000); assert.equal(routineMode(app),'rest');
+  assert(!Object.hasOwn(readMemory(app)||{},'routine'));
+});
+test('On-device AI: constrained coarse inputs, valid decision, stale result discarded and no repeated calls', async () => {
+  const prompts=[], sessions=[];
+  let resolvePrompt;
+  const model={availability:async()=> 'available', create:async opts=>{
+    const session={destroy(){},prompt:async (prompt,options)=>{prompts.push({prompt,options});return new Promise(resolve=>{resolvePrompt=resolve;});}};
+    sessions.push({session,opts});return session;
+  }};
+  const app=setup({model}); await app.flush();
+  assert.equal(prompts.length,1);
+  assert.match(prompts[0].prompt,/Time period: morning. Task status: unknown/);
+  assert(!prompts[0].prompt.includes(KEY));
+  assert(!prompts[0].prompt.includes('secret title'));
+  resolvePrompt('"rest"');await app.flush(); assert.equal(routineMode(app),'rest');
+  assert.match(app.id('p4routineReason').textContent,/裝置 AI/);
+  await app.advance(60000);assert.equal(prompts.length,1);
+  await app.login();assert.equal(prompts.length,2);
+  assert.match(prompts[1].prompt,/Task status: pending/);
+  assert(!prompts[1].prompt.includes('secret'));
+  app.run("mode('study');start()"); assert.equal(routineMode(app),'study');
+  assert.equal(sessions[1].opts.signal.aborted,true);
+  resolvePrompt('"work"');await app.flush();assert.equal(routineMode(app),'study');
+  assert(!Object.hasOwn(readMemory(app)||{},'routine'));
+});
+test('On-device AI: unavailable, download opt-in and invalid-output fallback', async () => {
+  let created=0, availability='downloadable', promptCalls=0;
+  const model={availability:async()=>availability,create:async()=>{
+    created++;availability='available';
+    return {destroy(){},prompt:async()=>{promptCalls++;return '"malicious"';}};
+  }};
+  const app=setup({model});await app.flush();
+  assert.equal(created,0); assert.equal(app.id('p4aiEnable').hidden,false);
+  assert.equal(routineMode(app),'balanced');
+  await app.id('p4aiEnable').onclick();await app.flush();
+  assert.equal(promptCalls,1);assert.equal(routineMode(app),'balanced');
+  assert.match(app.id('p4aiStatus').textContent,/無法判斷/);
+  const unavailable=setup({model:{availability:async()=> 'unavailable',create:async()=>{throw Error('must not create');}}});await unavailable.flush();
+  assert.equal(unavailable.id('p4aiEnable').hidden,true);
+  assert.equal(routineMode(unavailable),'balanced');
 });
 test('Phase 4: time-aware dialogue updates at local hour boundaries', async () => {
   const app = setup();
@@ -305,14 +365,14 @@ test('Text-only companion: legacy voice setting removed, all interaction paths s
   let app = setup();
   app.data.local.set(MEMORY, JSON.stringify({enabled:true,style:'gentle',routine:'study',voice:'slow',days:3,lastDay:'2026-12-24',badges:5}));
   app = app.reload();
-  assert.deepEqual(readMemory(app), {enabled:true,style:'playful',routine:'study',days:3,lastDay:'2026-12-24',badges:5});
+  assert.deepEqual(readMemory(app), {enabled:true,style:'playful',days:3,lastDay:'2026-12-24',badges:5});
   for (const name of ['audio','p4speak','p4voice','p4voiceStatus']) assert.equal(app.id(name), undefined);
   assert.doesNotMatch(scripts.join('\n'), /speechSynthesis|SpeechSynthesisUtterance|new\s+Audio\s*\(/);
   app.id('p6portrait').onclick(); assert.match(app.id('line').textContent,/怎麼|喝水|好心情/);
   app.run("say('comfort');say('rest');mode('study');start()");
   await app.advance(25*60000);
   assert.match(app.id('line').textContent,/時間到/);
-  app.id('p4talk').onclick(); assert.match(app.id('p4dialogue').textContent,/海洋小日記/);
+  app.id('p4talk').onclick(); assert.match(app.id('p4dialogue').textContent,/什麼都不趕/);
   await app.login();
   const task=app.id('liveTasks').querySelectorAll('input')[0];
   task.checked=true; task.onchange(); await app.flush();
@@ -327,7 +387,7 @@ test('Phase 4: malformed and untrusted preference values fall back safely', () =
   app.data.local.set(MEMORY,JSON.stringify({style:'<script>',routine:'confidential schedule',voice:'unexpected',days:-2,lastDay:'secret',badges:100,feeling:'tired'}));
   const fresh=app.reload();
   assert.equal(fresh.id('p4style').textContent,'傲嬌碎嘴魚');
-  assert(selected(fresh,'p4routine','balanced'));
+  assert.equal(routineMode(fresh),'balanced');
   assert.equal(fresh.id('p4voice'), undefined);
   assert.equal(Object.hasOwn(readMemory(fresh),'voice'), false);
   assert(selected(fresh,'p4feeling',''));
