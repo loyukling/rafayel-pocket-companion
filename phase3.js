@@ -140,7 +140,7 @@
         pie.style.background='conic-gradient('+slices.filter(x=>x.seconds>0).map(x=>x.color+' '+x.start+'% '+x.end+'%').join(',')+')';
         for(const x of slices.filter(x=>x.percent>=14)){
           const angle=(x.start+x.percent/2)*Math.PI*2/100,tag=document.createElement('span');
-          tag.className='p3pieLabel';tag.style.left=(50+28*Math.sin(angle))+'%';tag.style.top=(50-28*Math.cos(angle))+'%';tag.textContent=x.label+' '+Math.round(x.percent)+'%';pie.append(tag);
+          tag.className='p3pieLabel';tag.style.left=(50+28*Math.sin(angle))+'%';tag.style.top=(50-28*Math.cos(angle))+'%';tag.style.color=x.label==='工作'?'#e0f5ff':'#0d1438';tag.textContent=x.label+' '+Math.round(x.percent)+'%';pie.append(tag);
         }
         pie.setAttribute('aria-label',slices.map(x=>x.label+' '+x.percent.toFixed(1)+'%').join('，'));
       } else {
