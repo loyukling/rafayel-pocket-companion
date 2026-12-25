@@ -204,6 +204,7 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
 test('Phase 6 browser mini mode, interactive portrait, accessible preferences and lock', async ({ page, has, login }) => {
   await login();
   const prior = await page.locator('#line').textContent();
+  await page.locator('#p6portrait').evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
   const portrait = await page.locator('#p6portrait').boundingBox();
   assert(portrait);
   // Click the center of the animated portrait like a user; its 8px motion is continuous.
