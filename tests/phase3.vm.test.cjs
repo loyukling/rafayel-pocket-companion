@@ -215,6 +215,13 @@ const readMemory = app => JSON.parse(app.data.local.get(MEMORY) || 'null');
 function change(app, name, value) { app.id(name+'-'+(value||'none')).click(); }
 function selected(app, name, value) { return app.id(name+'-'+(value||'none')).getAttribute('aria-pressed') === 'true'; }
 const routineMode = app => app.id('p4routine').dataset.mode;
+async function dotVisit(app) {
+  app.window.navigator = {clipboard:{writeText:async()=>{}}};
+  app.window.open = ()=>{};
+  app.id('dotLink').href = 'https://chatgpt.com/dots/test';
+  app.id('p4dotDraft').value = 'sample';
+  await app.id('p4dotSend').onclick();
+}
 test('Phase 4: automatic routine, fixed personality, memory opt-out and clear', async () => {
   let app = setup();
   assert.equal(routineMode(app),'balanced');
@@ -224,7 +231,7 @@ test('Phase 4: automatic routine, fixed personality, memory opt-out and clear', 
   assert.equal(routineMode(app),'study');
   assert.match(app.id('p4dialogue').textContent,/先挑一小段/);
   assert.equal(readMemory(app),null);
-  app.id('p4talk').onclick();
+  await dotVisit(app);
   assert.deepEqual(Object.keys(readMemory(app)).sort(),['badges','days','enabled','lastDay','style']);
   app = app.reload();
   assert.equal(routineMode(app),'balanced');
@@ -233,7 +240,7 @@ test('Phase 4: automatic routine, fixed personality, memory opt-out and clear', 
   assert.deepEqual(readMemory(app),{enabled:false});
   app.run("mode('work')");
   assert.equal(routineMode(app),'work');
-  app.id('p4talk').onclick();
+  await dotVisit(app);
   assert.deepEqual(readMemory(app),{enabled:false});
   app = app.reload();
   assert.equal(app.id('p4remember').checked,false);
@@ -345,13 +352,13 @@ test('Phase 4: emotional check-ins and recovery are ephemeral and never alter No
 });
 test('Phase 4: non-streak affinity and milestone memory with daily deduplication', async () => {
   let app = setup();
-  app.id('p4talk').onclick(); app.id('p4talk').onclick();
+  await dotVisit(app); await dotVisit(app);
   assert.equal(readMemory(app).days,1);
   assert.match(app.id('p4affinity').textContent,/小浪花/);
-  app = app.reload(); app.id('p4talk').onclick();
+  app = app.reload(); await dotVisit(app);
   assert.equal(readMemory(app).days,1);
-  await app.advance(2*86400000); app.id('p4talk').onclick(); assert.equal(readMemory(app).days,2);
-  await app.advance(86400000); app.id('p4talk').onclick();
+  await app.advance(2*86400000); await dotVisit(app); assert.equal(readMemory(app).days,2);
+  await app.advance(86400000); await dotVisit(app);
   assert.match(app.id('p4affinity').textContent,/海風紀念/);
   app.id('task').value='private local task'; app.id('taskform').onsubmit(eventStub());
   const task=app.id('tasks').querySelectorAll('input')[0]; task.checked=true; task.onchange();
@@ -374,7 +381,7 @@ test('Text-only companion: legacy voice setting removed, all interaction paths s
   app.run("say('comfort');say('rest');mode('study');start()");
   await app.advance(25*60000);
   assert.match(app.id('line').textContent,/時間到/);
-  app.id('p4talk').onclick(); assert.match(app.id('p4dialogue').textContent,/什麼都不趕/);
+  assert.match(app.id('p4dialogue').textContent,/什麼都不趕/);
   await app.login();
   const task=app.id('liveTasks').querySelectorAll('input')[0];
   task.checked=true; task.onchange(); await app.flush();
@@ -384,7 +391,7 @@ test('Text-only companion: legacy voice setting removed, all interaction paths s
   app.data.local.set(MEMORY, JSON.stringify({enabled:false,voice:'slow'}));
   app=app.reload(); assert.deepEqual(readMemory(app), {enabled:false});
 });
-test('Phase 4: malformed and untrusted preference values fall back safely', () => {
+test('Phase 4: malformed and untrusted preference values fall back safely', async () => {
   const app = setup();
   app.data.local.set(MEMORY,JSON.stringify({style:'<script>',routine:'confidential schedule',voice:'unexpected',days:-2,lastDay:'secret',badges:100,feeling:'tired'}));
   const fresh=app.reload();
@@ -393,7 +400,7 @@ test('Phase 4: malformed and untrusted preference values fall back safely', () =
   assert.equal(fresh.id('p4voice'), undefined);
   assert.equal(Object.hasOwn(readMemory(fresh),'voice'), false);
   assert(selected(fresh,'p4feeling',''));
-  fresh.id('p4talk').onclick();
+  await dotVisit(fresh);
   assert.equal(readMemory(fresh).days,1);
   assert(!JSON.stringify(readMemory(fresh)).includes('feeling'));
 });
@@ -527,6 +534,7 @@ test('private Dot composer copies only on explicit click, opens clean configured
   app.window.open = (...args) => opened.push(args);
   const draft = app.id('p4dotDraft'), send = app.id('p4dotSend');
   assert(draft && send);
+  assert.equal(app.id('p4talk'), undefined);
   draft.value = 'Test private draft <example>';
   await app.flush();
   assert.equal(copied.length, 0);
@@ -542,6 +550,7 @@ test('private Dot composer copies only on explicit click, opens clean configured
   assert.match(copied[0], /記住適合長期保留的非敏感偏好/);
   assert.deepEqual(opened, [['https://chatgpt.com/dots/test-dot','_blank','noopener,noreferrer']]);
   assert.match(app.id('p4dotStatus').textContent, /已複製.*貼上並送出/);
+  assert.equal(readMemory(app).days,1);
   assert.equal(app.data.requests.length, requests);
   assert(!JSON.stringify([...app.data.local,...app.data.session]).includes('Test private draft'));
   draft.value = 'New unsent private text';
