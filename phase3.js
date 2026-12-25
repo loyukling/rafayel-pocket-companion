@@ -75,6 +75,7 @@
   }
   function keyFromSession(){try{return sessionStorage.getItem(SESSION_KEY)||''}catch{return ''}}
   function safeRemote(row){return row&&jDate(row.date)&&jKey(row.key)&&typeof row.visited==='boolean'&&jFields.every(k=>Number.isSafeInteger(row[k])&&row[k]>=0&&row[k]<=86400);}
+  const duration=x=>{const min=Math.floor(x/60);return min>=60?Math.floor(min/60)+' 小時 '+(min%60)+' 分':min+' 分';};
   function monthlySummary(days,year,currentMonth){
     const months=Array.from({length:12},()=>({days:0,study:0,work:0,rest:0,recorded:false}));
     for(const row of days){
@@ -84,9 +85,8 @@
     }
     const totals={days:0,study:0,work:0,rest:0};
     for(const m of months)for(const k of Object.keys(totals))totals[k]+=m[k];
-    const duration=x=>{const min=Math.floor(x/60);return min>=60?Math.floor(min/60)+' 小時 '+(min%60)+' 分':min+' 分';};
     const cells=m=>[m.days+' 天',duration(m.study),duration(m.work),duration(m.rest)];
-    return {summary:year+' 年｜每月陪伴紀錄',rows:months.map((m,i)=>[String(i+1)+' 月',...(m.recorded?cells(m):['—','—','—','—'])]),review:currentMonth===12?year+' 年度回顧（截至今日）｜陪伴 '+totals.days+' 天 · 讀書 '+duration(totals.study)+' · 工作 '+duration(totals.work)+' · 休息 '+duration(totals.rest):''};
+    return {summary:year+' 年｜每月陪伴紀錄',rows:months.map((m,i)=>[String(i+1)+' 月'+(i+1===currentMonth?'（本月）':''),...(m.recorded?cells(m):['—','—','—','—'])]),review:currentMonth===12?year+' 年度回顧（截至今日）｜陪伴 '+totals.days+' 天 · 讀書 '+duration(totals.study)+' · 工作 '+duration(totals.work)+' · 休息 '+duration(totals.rest):''};
   }
   function showYear(){
     const now=new Date(),year=String(now.getFullYear());
@@ -103,12 +103,15 @@
       byDay.set(row.date,total);
     }
     const view=monthlySummary([...byDay.values()],year,now.getMonth()+1);
+    const today=byDay.get(day())||{visited:false,study:0,work:0,rest:0};
+    const todayText='今天｜陪伴 '+(today.visited?'1 天':'—')+' · 讀書 '+duration(today.study)+' · 工作 '+duration(today.work)+' · 休息 '+duration(today.rest);
+    setText('p3summary',todayText);
     const sig=JSON.stringify(view)+'|'+journalStatus;
     if(sig===lastDiaryPaint)return;lastDiaryPaint=sig;
     setText('p3yearSummary',view.summary);setText('p3journalStatus',journalStatus);setText('p3review',view.review);
     const root=id('p3journalRows');root.replaceChildren();
     for(const values of view.rows){
-      const tr=document.createElement('tr');
+      const tr=document.createElement('tr');if(values[0].includes('本月'))tr.style.background='rgba(135,165,225,0.19)';
       for(const [i,value] of values.entries()){
         const td=document.createElement(i===0?'th':'td');if(i===0)td.scope='row';td.textContent=value;td.style.padding='0.3em 0.15em';tr.append(td);
       }
@@ -195,13 +198,9 @@
       id('p3mood').dataset.visualMood = visual;
       window.dispatchEvent(new CustomEvent('rafayel:visual-mood', { detail: { mood: visual, label: moodText } }));
     }
-    const progress = current ? ' · Notion 進度 ' + current.completed + '/' + current.total
-      : syncState === 'failed' ? ' · Notion 暫未更新' : '';
-    setText('p3summary', '今日觀察到的任務完成次數：' + stats.completed + ' · 專注 ' +
-      Math.floor(stats.focus / 60) + ' 分鐘 · 完成專注時段：' + stats.sessions + progress);
     showYear();
     if (!storageAvailable) setText('p3privacy', '瀏覽器目前無法保存統計，僅於此頁暫存。不保存 Notion 任務內容或金鑰。');
-    else setText('p3privacy', '日誌只保存日期、計時與任務完成數；Notion 解鎖後自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。');
+    else setText('p3privacy', '日誌只保存日期、計時與任務完成數；Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。');
   }
   function contextual() {
     if (recovery) return '保鏢小姐，今天先把自己照顧好。想休息就休息，任務不必急著完成。';
