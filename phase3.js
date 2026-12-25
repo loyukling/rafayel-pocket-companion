@@ -29,12 +29,129 @@
     return empty();
   }
   let stats = loadStats();
+  /* Annual diary: daily numeric local snapshots, synced only after authenticated tasks. */
+  const JOURNAL_KEY='rafayel-phase3-journal-v1';
+  const JOURNAL_URL='https://rafayel-notion-api.krystaloyukling.workers.dev/journal';
+  const SESSION_KEY='rafayel-companion-session-v2';
+  const jFields=['study','work','rest','other','tasks','sessions'];
+  const jDate=x=>typeof x==='string'&&/^20\d\d-\d\d-\d\d$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
+  const jKey=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(x);
+  const randomRecord=()=>{try{return crypto.randomUUID()}catch{return ''}};
+  let diary={},remoteDiary=[],journalUnlocked=false,journalBusy=false,journalAbort=null,journalGeneration=0,lastJournalRequest=0,lastJournalWrite=0,journalStable=true,journalStatus='本機紀錄；解鎖後同步 Notion。',lastDiaryPaint='';
+  function cleanRow(date,x={}) {
+    const r={date,key:jKey(x.key)?x.key:randomRecord(),visited:x.visited===true,uploaded:typeof x.uploaded==='string'?x.uploaded:''};
+    for(const k of jFields)r[k]=Math.min(safeNumber(x[k]),['tasks','sessions'].includes(k)?10000:86400);
+    return r;
+  }
+  try {
+    const saved=JSON.parse(localStorage.getItem(JOURNAL_KEY)||'{}');
+    if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const [date,row] of Object.entries(saved))if(jDate(date)&&row&&typeof row==='object')diary[date]=cleanRow(date,row);
+    // Migrate the one existing daily snapshot, never invent earlier history or a mode split.
+    const legacy=JSON.parse(localStorage.getItem(STORAGE)||'null');
+    if(legacy&&jDate(legacy.date)&&!diary[legacy.date]&&(legacy.focus||legacy.completed||legacy.sessions))diary[legacy.date]=cleanRow(legacy.date,{visited:true,other:legacy.focus,tasks:legacy.completed,sessions:legacy.sessions});
+  }catch{}
+  function journalRow(date=day()){return diary[date]||(diary[date]=cleanRow(date));}
+  function journalPersist(force=false){
+    if(!force&&Date.now()-lastJournalWrite<5000)return;
+    try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(diary));lastJournalWrite=Date.now();journalStable=true;}catch{journalStable=false;journalStatus='瀏覽器無法長期保存日誌；此頁暫存且不自動上傳。';}
+  }
+  function visitJournal(date=day()){
+    const row=journalRow(date);
+    if(!row.visited){row.visited=true;journalPersist(true);}
+  }
+  visitJournal();
+  function journalInterval(mode,from,to,force=false){
+    for(let start=from;start<to;){
+      const endOfDay=new Date(start);endOfDay.setHours(24,0,0,0);
+      const stop=Math.min(to,endOfDay.getTime());if(!(stop>start))break;
+      const row=journalRow(day(start)),field=['study','work','rest'].includes(mode)?mode:'other';
+      row.visited=true;row[field]=Math.min(86400,row[field]+(stop-start)/1000);start=stop;
+    }
+    journalPersist(force);
+  }
+  function snapshot(row){let left=86400;const out={date:row.date,key:row.key,visited:row.visited};
+    for(const k of ['study','work','rest','other']){out[k]=Math.min(left,Math.floor(safeNumber(row[k])));left-=out[k];}
+    out.tasks=Math.min(10000,Math.floor(safeNumber(row.tasks)));out.sessions=Math.min(1000,Math.floor(safeNumber(row.sessions)));return out;
+  }
+  function keyFromSession(){try{return sessionStorage.getItem(SESSION_KEY)||''}catch{return ''}}
+  function safeRemote(row){return row&&jDate(row.date)&&jKey(row.key)&&typeof row.visited==='boolean'&&jFields.every(k=>Number.isSafeInteger(row[k])&&row[k]>=0&&row[k]<=86400);}
+  function showYear(){
+    if(!id('p3yearDetails')?.open)return;
+    const year=String(id('p3year').value),month=String(id('p3month').value);
+    if(!/^20\d\d$/.test(year))return;
+    const combined=new Map();
+    for(const row of [...remoteDiary,...Object.values(diary).map(snapshot)]){
+      if(!row.date.startsWith(year+'-'))continue;
+      const key=row.date+'|'+row.key,previous=combined.get(key);
+      if(!previous)combined.set(key,{...row});else{previous.visited||=row.visited;for(const k of jFields)previous[k]=Math.max(previous[k],row[k]);}
+    }
+    const byDay=new Map();
+    for(const row of combined.values()){
+      const total=byDay.get(row.date)||{date:row.date,visited:false,study:0,work:0,rest:0,other:0,tasks:0,sessions:0};
+      total.visited||=row.visited;
+      for(const k of ['study','work','rest','other','sessions'])total[k]+=row[k];
+      // The same Notion task may be observed from several browsers; use the higher daily count.
+      total.tasks=Math.max(total.tasks,row.tasks);byDay.set(row.date,total);
+    }
+    const days=[...byDay.values()].sort((a,b)=>b.date.localeCompare(a.date));
+    const totals={study:0,work:0,rest:0,other:0,tasks:0,sessions:0};
+    for(const row of days)for(const k of jFields)totals[k]+=row[k];
+    const minutes=x=>Math.floor(x/60);
+    const display=days.filter(x=>month==='0'||x.date.slice(5,7)===month);
+    const summary=year+' 年 · 陪伴 '+days.filter(x=>x.visited).length+' 天 · 讀書 '+minutes(totals.study)+' 分 · 工作 '+minutes(totals.work)+' 分 · 休息 '+minutes(totals.rest)+' 分 · 未分類專注 '+minutes(totals.other)+' 分 · 完成專注 '+totals.sessions+' 時段 · 任務觀察 '+totals.tasks+' 次';
+    const lines=display.map(x=>x.date+'｜讀書 '+minutes(x.study)+' 分 · 工作 '+minutes(x.work)+' 分 · 休息 '+minutes(x.rest)+' 分 · 未分類 '+minutes(x.other)+' 分 · 專注 '+x.sessions+' 段 · 任務 '+x.tasks+' 次');
+    const sig=summary+'|'+lines.join('\n')+'|'+journalStatus;
+    if(sig===lastDiaryPaint)return;lastDiaryPaint=sig;
+    setText('p3yearSummary',summary);setText('p3journalStatus',journalStatus);
+    const root=id('p3journalRows');root.replaceChildren();
+    if(!lines.length){const p=document.createElement('p');p.textContent='這段期間還沒有紀錄。';root.append(p);}
+    else for(const line of lines){const p=document.createElement('p');p.textContent=line;root.append(p);}
+  }
+  async function syncJournal(force=false,readYear=false){
+    const key=keyFromSession();
+    if(!journalUnlocked||!key||journalBusy||!journalStable)return;
+    if(!force&&Date.now()-lastJournalRequest<120000)return;
+    lastJournalRequest=Date.now();journalBusy=true;
+    const generation=journalGeneration,controller=new AbortController();journalAbort=controller;
+    const headers={Authorization:'Bearer '+key,'Content-Type':'application/json'};
+    try {
+      const dirty=Object.values(diary).filter(r=>jKey(r.key)&&r.visited&&r.uploaded!==JSON.stringify(snapshot(r))).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
+      for(const row of dirty){
+        if(controller.signal.aborted||generation!==journalGeneration)break;
+        const data=snapshot(row),signature=JSON.stringify(data);
+        const res=await fetch(JOURNAL_URL,{method:'PATCH',headers,body:signature,cache:'no-store',credentials:'omit',signal:controller.signal});
+        const reply=await res.json();
+        if(generation!==journalGeneration||controller.signal.aborted)return;
+        if(!res.ok||!reply.success||!safeRemote(reply.entry)||reply.entry.date!==data.date||reply.entry.key!==data.key)throw Error('sync failed');
+        row.uploaded=signature;journalPersist(true);
+      }
+      if((readYear||id('p3yearDetails')?.open)&&generation===journalGeneration&&!controller.signal.aborted){
+        const year=String(id('p3year').value);
+        if(/^20\d\d$/.test(year)){
+          const res=await fetch(JOURNAL_URL+'?year='+year,{headers,cache:'no-store',credentials:'omit',signal:controller.signal});
+          const reply=await res.json();
+          if(generation!==journalGeneration||controller.signal.aborted)return;
+          if(!res.ok||!reply.success||!Array.isArray(reply.entries))throw Error('read failed');
+          remoteDiary=reply.entries.filter(safeRemote);
+        }
+      }
+      if(generation===journalGeneration)journalStatus='Notion 已同步；各裝置每日快照合併顯示。';
+    }catch{if(generation===journalGeneration)journalStatus='Notion 日誌同步暫未成功；本機紀錄仍保留，稍後重試。';}
+    finally{if(generation===journalGeneration){journalBusy=false;journalAbort=null;showYear();}}
+  }
+
   let previous = null, current = null, syncState = 'unknown';
   let active = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
-  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><button type="button" id="p3clear">清除今日統計</button><p><small id="p3privacy">僅在此瀏覽器保存今日日期、任務完成次數、專注秒數與完成的專注時段。不保存 Notion 任務名稱、識別碼、對話或金鑰。統計以本頁觀察到的活動為準；背景播放中的專注計時也會計入。</small></p>';
+  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><details id="p3yearDetails"><summary>🌊 年度陪伴日誌</summary><p><label>年份 <input id="p3year" type="number" min="2000" max="2099" step="1"></label> <label>月份 <select id="p3month"><option value="0">全年</option><option value="01">1 月</option><option value="02">2 月</option><option value="03">3 月</option><option value="04">4 月</option><option value="05">5 月</option><option value="06">6 月</option><option value="07">7 月</option><option value="08">8 月</option><option value="09">9 月</option><option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option></select></label></p><p id="p3yearSummary"></p><p id="p3journalStatus" role="status"></p><button type="button" id="p3journalRefresh">同步日誌</button><div id="p3journalRows" style="max-height:18rem;overflow:auto;overflow-wrap:anywhere"></div><p><small>陪伴日為小窩有開啟的日期，不是通話時長；只顯示實際紀錄，舊專注無法分辨的部分列為未分類。</small></p></details><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 解鎖後自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
   id('clock').closest('section').after(panel);
+  id('p3year').value=String(new Date().getFullYear());
+  id('p3month').value='0';
+  id('p3yearDetails').addEventListener('toggle',()=>{showYear();if(id('p3yearDetails').open)void syncJournal(true,true);});
+  id('p3year').onchange=()=>{remoteDiary=[];showYear();void syncJournal(true,true);};
+  id('p3month').onchange=showYear;
+  id('p3journalRefresh').onclick=()=>{if(!journalUnlocked)journalStatus='請先解鎖 Notion；本機紀錄仍保留。';showYear();void syncJournal(true,true);};
 
   function setText(name, value) {
     const output = id(name);
@@ -48,6 +165,7 @@
   function rollover(now = Date.now()) {
     if (stats.date !== day(now)) {
       stats = empty(day(now));
+      if(!document.hidden)visitJournal(day(now));
       // An overnight snapshot comparison could attribute yesterday's changes to today.
       previous = null;
       persist();
@@ -76,8 +194,9 @@
       : syncState === 'failed' ? ' · Notion 暫未更新' : '';
     setText('p3summary', '今日觀察到的任務完成次數：' + stats.completed + ' · 專注 ' +
       Math.floor(stats.focus / 60) + ' 分鐘 · 完成專注時段：' + stats.sessions + progress);
+    showYear();
     if (!storageAvailable) setText('p3privacy', '瀏覽器目前無法保存統計，僅於此頁暫存。不保存 Notion 任務內容或金鑰。');
-    else setText('p3privacy', '僅在此瀏覽器保存今日日期、任務完成次數、專注秒數與完成的專注時段。不保存 Notion 任務名稱、識別碼、對話或金鑰。統計以本頁觀察到的活動為準；背景執行的專注計時也會計入。');
+    else setText('p3privacy', '日誌只保存日期、計時與任務完成數；Notion 解鎖後自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。');
   }
   function contextual() {
     if (recovery) return '保鏢小姐，今天先把自己照顧好。想休息就休息，任務不必急著完成。';
@@ -92,6 +211,7 @@
   function talk() { message(contextual()); }
   function celebrate(count) {
     stats.completed += count;
+    const j=journalRow(stats.date);j.visited=true;j.tasks+=count;journalPersist(true);
     persist();
     message(recovery ? '做了一點就很棒啦。不用再多做什麼，休息也值得肯定。' : reminded
       ? '又完成 ' + count + ' 項！做得很好，現在真的該休息一下啦。'
@@ -115,6 +235,7 @@
     previous = next;
     current = nextProgress;
     syncState = 'connected';
+    journalUnlocked=true;void syncJournal();
     if (added) celebrate(added);
     else if (changed) talk();
     paint();
@@ -133,6 +254,7 @@
     previous = null;
     current = null;
     syncState = 'locked';
+    journalUnlocked=false;journalGeneration++;journalAbort?.abort();journalAbort=null;journalBusy=false;remoteDiary=[];lastJournalRequest=0;journalStatus='日誌本機保存；Notion 已鎖定。';
     message('陪伴已鎖定。想聊天的時候，我就在這裡。');
     paint();
   });
@@ -150,11 +272,13 @@
   // The original countdown uses an absolute deadline. Measure elapsed wall time
   // within its active segment instead of counting setInterval callbacks.
   function advance(now = Date.now()) {
-    rollover(now);
-    if (!active || active.mode === 'rest') return;
+    const rolled=rollover(now);
+    if (!active) return;
     const until = Math.min(now, active.end);
     if (until <= active.last) return;
     const seconds = (until - active.last) / 1000;
+    journalInterval(active.mode,active.last,until,rolled);
+    if(active.mode==='rest'){active.last=until;return;}
     elapsed += seconds;
     // Attribute only today's portion of a session that crosses local midnight.
     stats.focus += Math.max(0, until - Math.max(active.last, midnight(now))) / 1000;
@@ -181,27 +305,24 @@
       if (active?.mode === 'rest') rested();
       else if (active) {
         stats.sessions++;
+        const j=journalRow(stats.date);j.visited=true;j.sessions++;journalPersist(true);
         persist();
         if (!reminded) message('一個專注時段完成啦！記得給自己一點喘息的時間。');
       }
+      journalPersist(true);
       active = null;
     } else if (action === 'stop' || action === 'mode') {
+      journalPersist(true);
       active = null;
     }
     paint();
   });
   id('p3talk').onclick = () => { advance(); talk(); paint(); };
   id('p3rest').onclick = () => { advance(); rested(); paint(); };
-  id('p3clear').onclick = () => {
-    advance();
-    stats = empty();
-    persist();
-    paint();
-  };
   // Flush on navigation and catch up after timer throttling or page visibility changes.
-  window.addEventListener('pagehide', () => { advance(); });
-  document.addEventListener('visibilitychange', () => { advance(); paint(); });
-  setInterval(() => { advance(); paint(); }, 1000);
+  window.addEventListener('pagehide', () => { advance(); journalPersist(true); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden)visitJournal();advance(); paint();if(!document.hidden)void syncJournal(); });
+  setInterval(() => { advance(); if(!document.hidden)visitJournal(); paint();showYear(); }, 1000);
   talk();
   paint();
 })();
