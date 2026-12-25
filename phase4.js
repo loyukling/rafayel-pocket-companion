@@ -3,8 +3,8 @@
   'use strict';
   const id = name => document.getElementById(name);
   const KEY = 'rafayel-phase4-memory-v1';
-  const defaults = () => ({ enabled: true, style: 'playful', routine: 'balanced', voice: 'normal', days: 0, lastDay: '', badges: 0 });
-  const allowed = { style: ['playful', 'gentle', 'concise'], routine: ['balanced', 'study', 'work', 'rest'], voice: ['normal', 'slow'] };
+  const defaults = () => ({ enabled: true, style: 'playful', routine: 'balanced', days: 0, lastDay: '', badges: 0 });
+  const allowed = { style: ['playful', 'gentle', 'concise'], routine: ['balanced', 'study', 'work', 'rest'] };
   const badgeTypes = { task: 1, focus: 2, rest: 4 };
   const today = () => {
     const d = new Date();
@@ -16,12 +16,19 @@
     try { raw = localStorage.getItem(KEY); } catch { storageOK = false; return defaults(); }
     try {
       const v = JSON.parse(raw || 'null');
-      if (v?.enabled === false) return { ...defaults(), enabled: false };
       const result = defaults();
-      for (const field of Object.keys(allowed)) if (allowed[field].includes(v?.[field])) result[field] = v[field];
-      if (Number.isSafeInteger(v?.days) && v.days >= 0) result.days = Math.min(v.days, 36500);
-      if (typeof v?.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.lastDay)) result.lastDay = v.lastDay;
-      if (Number.isSafeInteger(v?.badges) && v.badges >= 0 && v.badges <= 7) result.badges = v.badges;
+      if (v?.enabled === false) result.enabled = false;
+      else {
+        for (const field of Object.keys(allowed)) if (allowed[field].includes(v?.[field])) result[field] = v[field];
+        if (Number.isSafeInteger(v?.days) && v.days >= 0) result.days = Math.min(v.days, 36500);
+        if (typeof v?.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.lastDay)) result.lastDay = v.lastDay;
+        if (Number.isSafeInteger(v?.badges) && v.badges >= 0 && v.badges <= 7) result.badges = v.badges;
+      }
+      // Remove the retired voice preference from older records without losing saved preferences or milestones.
+      if (v && Object.prototype.hasOwnProperty.call(v, 'voice')) {
+        try { localStorage.setItem(KEY, JSON.stringify(result.enabled ? result : { enabled: false })); }
+        catch { storageOK = false; }
+      }
       return result;
     } catch { return defaults(); }
   }
@@ -35,8 +42,7 @@
       <option value="">不想回答／清除心情</option><option value="good">還不錯</option><option value="neutral">普普通通</option><option value="tired">有點累</option><option value="stressed">壓力有點大</option>
     </select></p>
     <p id="p4dialogue" aria-live="polite"></p>
-    <div><button type="button" id="p4talk">說句話</button><button type="button" id="p4speak">🔊 朗讀此句</button></div>
-    <p id="p4voiceStatus" role="status"></p>
+    <div><button type="button" id="p4talk">說句話</button></div>
     <h3>復原模式</h3>
     <label><input type="checkbox" id="p4recovery"> 今天想放慢步調</label>
     <p id="p4recoveryStatus" role="status"></p>
@@ -45,7 +51,6 @@
     <details><summary>個人陪伴設定與記憶</summary>
       <p><label for="p4style">對話風格</label> <select id="p4style"><option value="playful">傲嬌碎嘴魚</option><option value="gentle">溫柔陪伴</option><option value="concise">簡短鼓勵</option></select></p>
       <p><label for="p4routine">偏好的日常陪伴</label> <select id="p4routine"><option value="balanced">工作與生活平衡</option><option value="study">讀書與學習</option><option value="work">工作與專注</option><option value="rest">休息與放鬆</option></select></p>
-      <p><label for="p4voice">朗讀速度</label> <select id="p4voice"><option value="normal">自然</option><option value="slow">慢一點</option></select></p>
       <p><label><input type="checkbox" id="p4remember"> 記住非敏感的偏好與紀念冊</label></p>
       <button type="button" id="p4clearMemory">清除陪伴記憶</button>
       <p id="p4memoryStatus" role="status"></p>
@@ -70,7 +75,6 @@
   function settings() {
     id('p4style').value = memory.style;
     id('p4routine').value = memory.routine;
-    id('p4voice').value = memory.voice;
     id('p4remember').checked = memory.enabled;
     memoryStatus();
   }
@@ -145,26 +149,7 @@
   };
   id('p4talk').onclick = () => { rememberVisit(); quote++; render(); };
   id('p4recovery').onchange = () => setRecovery(id('p4recovery').checked);
-  id('p4speak').onclick = () => {
-    const synth = window.speechSynthesis;
-    const Utterance = window.SpeechSynthesisUtterance;
-    if (!synth || !Utterance) { setText('p4voiceStatus','此瀏覽器不支援語音朗讀。文字陪伴仍可使用。'); return; }
-    try {
-      const voices = synth.getVoices().filter(v => v.localService === true);
-      const voice = voices.find(v => /^zh[-_]tw$/i.test(v.lang)) || voices.find(v => /^zh[-_]hant(?:[-_].*)?$/i.test(v.lang)) || voices.find(v => /^zh[-_]hk$/i.test(v.lang));
-      if (!voice) { setText('p4voiceStatus','目前沒有可用的本機繁體中文語音。請安裝系統語音後再試；不會改用網路語音。'); return; }
-      const utterance = new Utterance(id('p4dialogue').textContent);
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-      utterance.rate = memory.voice === 'slow' ? .82 : .95;
-      utterance.onend = () => setText('p4voiceStatus','');
-      utterance.onerror = () => setText('p4voiceStatus','語音目前無法播放，文字陪伴仍可使用。');
-      synth.cancel();
-      synth.speak(utterance);
-      setText('p4voiceStatus','正在使用裝置本機語音朗讀。');
-    } catch { setText('p4voiceStatus','語音目前無法播放，文字陪伴仍可使用。'); }
-  };
-  for (const [name, field] of [['p4style','style'],['p4routine','routine'],['p4voice','voice']]) {
+  for (const [name, field] of [['p4style','style'],['p4routine','routine']]) {
     id(name).onchange = () => {
       const value = id(name).value;
       if (allowed[field].includes(value)) {
@@ -201,8 +186,6 @@
   window.addEventListener('rafayel:locked', () => {
     feeling = ''; id('p4feeling').value = '';
     if (recovery) setRecovery(false); else render();
-    try { window.speechSynthesis?.cancel(); } catch {}
-    setText('p4voiceStatus','');
   });
   window.addEventListener('storage', event => {
     if (event.key !== KEY && event.key !== null) return;

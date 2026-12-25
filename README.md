@@ -38,9 +38,8 @@ The daily counters reset at browser-local midnight. These are observed completio
 
 | Feature | Behaviour |
 | --- | --- |
-| Companion memory | Stores only predefined dialogue style, general routine preference, local voice speed, aggregate companionship days and earned milestone flags. Can be disabled or cleared in 個人陪伴設定與記憶. |
+| Companion memory | Stores only predefined dialogue style, general routine preference, aggregate companionship days and earned milestone flags. Can be disabled or cleared in 個人陪伴設定與記憶. |
 | Affinity / ocean scrapbook | Unfolds original dialogue at 1, 3 and 7 cumulative companionship days. An explicit dialogue interaction, completed task/focus session or acknowledged rest can mark the day once. No streak requirement, penalties, or dependency on productivity. |
-| Voice | Read a Phase 4 response aloud on request using a device-local Traditional Chinese voice (Taiwan preferred) at natural or slower speed. If unavailable, use the text response; never fall back to an online voice for Phase 4. This is ordinary device TTS, not character voice cloning. Existing portrait voice controls remain unchanged. |
 | Time-aware dialogue | Morning, afternoon, evening and late-night greetings use the browser's local time. |
 | Emotional check-in | An optional self-reported feeling changes the companion's response. No inferred or diagnosed emotional state. The choice is held in page memory only. |
 | Recovery mode | Manually enable softer Phase 3 and Phase 4 dialogue without changing Notion, clearing tasks, or interrupting the original focus timer. Disable whenever you want. The choice is cleared on refresh/lock. |
@@ -49,7 +48,7 @@ No additional paid APIs or server changes are needed. The affinity record is a l
 
 ### Phase 6 — 互動視覺陪伴
 
-- Tap the existing portrait (or press Enter/Space on it) to trigger the original dialogue and optional browser voice. A subtle float and tap animation respects system reduced-motion settings and can be switched off.
+- Tap the existing portrait (or press Enter/Space on it) to trigger the original text dialogue. A subtle float and tap animation respects system reduced-motion settings and can be switched off.
 - The portrait glow reflects the Phase 3 companion mood (including focus, rest, and recovery). A subtle morning/day/evening/night tint follows browser-local time without replacing either original image.
 - **迷你陪伴** shows just the portrait and focus controls in a compact layout. Return to the full interface at any time; the timer and Notion synchronization continue. The existing lock remains available through the mini toolbar. Mini mode is a page layout, not an always-on-top OS overlay or a privacy lock.
 - Optional idle dialogue appears once after 10 minutes without pointer/keyboard interaction while the page is visible and no focus/rest timer is running. It is text-only; hidden pages and timer sessions do not trigger it.
@@ -96,7 +95,7 @@ Keep Notion integration tokens and backend secrets in Cloudflare Worker secrets,
 
 Phase 3 stores only the current browser-local date and numeric daily completion/focus totals in `rafayel-phase3-stats-v1`. Notion task IDs and checked states are compared in memory only; task titles, IDs, dialogue and credentials are not added to this storage record. Clear today's statistics with 清除今日統計. Existing local task/shortcut storage and the session-only key are unchanged.
 
-Phase 4 stores only controlled preference values, an enable/disable setting, cumulative companionship days, last marked local date, and milestone flags in `rafayel-phase4-memory-v1`. The user can disable or clear this independent record. A disabled record retains only the opt-out flag. Emotional check-ins and recovery mode are not persisted; lock/refresh clears them. Phase 4 reading is user-triggered and uses a device-local voice only. No new external network requests are introduced.
+Phase 4 stores only controlled preference values, an enable/disable setting, cumulative companionship days, last marked local date, and milestone flags in `rafayel-phase4-memory-v1`. The user can disable or clear this independent record. A disabled record retains only the opt-out flag. Emotional check-ins and recovery mode are not persisted; lock/refresh clears them. All companion dialogue is text-only. Legacy voice-speed preferences are removed while other memory is retained. No new external network requests are introduced.
 
 ## Roadmap
 
@@ -106,7 +105,7 @@ Phase 4 stores only controlled preference values, an enable/disable setting, cum
 - [x] Session persistence and locking
 - [ ] Direct AI companion integration
 - [x] Context-aware dialogue, encouragement, rest reminders, daily summary and companion mood
-- [x] Personalised memory, affinity scrapbook, time-aware dialogue, optional local voice, check-ins and recovery mode
+- [x] Personalised memory, affinity scrapbook, time-aware dialogue, check-ins and recovery mode
 - [x] Interactive portrait, visual mood and time effects, mini companion, idle dialogue and PWA shell
 - [ ] Productivity intelligence (Phase 5)
 - [ ] Advanced conversational AI and cross-device memory

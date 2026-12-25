@@ -197,7 +197,7 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   assert.equal(await page.locator('#p4style').inputValue(), 'gentle');
   assert.equal(await page.locator('#p4routine').inputValue(), 'study');
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('rafayel-phase4-memory-v1')));
-  assert.deepEqual(Object.keys(stored).sort(), ['badges','days','enabled','lastDay','routine','style','voice']);
+  assert.deepEqual(Object.keys(stored).sort(), ['badges','days','enabled','lastDay','routine','style']);
   await page.getByText('個人陪伴設定與記憶', { exact: true }).click();
   await page.locator('#p4remember').uncheck();
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('rafayel-phase4-memory-v1'))), { enabled:false });

@@ -23,7 +23,7 @@ test('PWA install caches approved public shell only and deletes own obsolete cac
  assert.equal(app.installed.length,10);
  assert(app.installed.every(req=>req.url.startsWith(BASE)&&req.credentials==='omit'));
  assert(app.installed.some(req=>req.url.endsWith('/icons/companion-512.png')));
- assert.deepEqual(app.deleted,['rafayel-pocket-companion-shell-v5']);
+ assert.deepEqual(app.deleted,['rafayel-pocket-companion-shell-v5','rafayel-pocket-companion-shell-v6-1']);
 });
 test('PWA bypasses Notion Worker, key-bearing requests, mutations, other repos and arbitrary query data',()=>{
  const app=setup();
