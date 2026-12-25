@@ -32,8 +32,9 @@
     id('p6motion').checked=prefs.motion;
     id('p6idle').checked=prefs.idle;
     document.body.dataset.p6Motion=prefs.motion && !reduced?.matches ? 'on' : 'off';
+    if (!prefs.motion || reduced?.matches) portrait.classList.remove('p6-tapped');
     if (reduced?.matches) text('p6settingsStatus','裝置已設定減少動態效果，目前不播放動畫。');
-    else text('p6settingsStatus',storageOK?'':'偏好僅暫存於此頁，無法保存到瀏覽器。');
+    else text('p6settingsStatus',(prefs.motion?'動態效果已開啟：浮動、光暈與觸碰波紋。':'動態效果已關閉：靜態肖像。')+(storageOK?'':' 偏好僅暫存於此頁，無法保存到瀏覽器。'));
   }
   function save() {
     try { localStorage.setItem(KEY,JSON.stringify(prefs)); storageOK=true; } catch { storageOK=false; }

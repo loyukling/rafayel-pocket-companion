@@ -27,10 +27,42 @@ body[data-p6-period] main { position: relative; z-index: 1; }
 #p6portrait[data-mood="happy"], #p6portrait[data-mood="proud"] { --p6-glow: #e0ccffb8; }
 #p6portrait[data-mood="rest"], #p6portrait[data-mood="recovery"] { --p6-glow: #a6dbd8ba; }
 #p6portrait[data-mood="concern"] { --p6-glow: #c0a5eac2; }
-body[data-p6-motion="on"] #p6portrait { animation: p6-float 6s ease-in-out infinite; }
-body[data-p6-motion="on"] #p6portrait.p6-tapped { animation: p6-tap .58s ease-out both; }
-@keyframes p6-float { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.008); } }
-@keyframes p6-tap { 0%,100% { transform: scale(1); } 32% { transform: scale(.975); } 68% { transform: scale(1.018); } }
+/* More visible ocean motion without deforming the face or replacing the image. */
+#p6portrait { --p6-lift: -13px; }
+#p6portrait::before {
+  content: ""; pointer-events: none; position: absolute; inset: -13px;
+  border-radius: 32px; opacity: 0;
+  background: radial-gradient(circle at 2% 34%, #dbeeff 0 2px, #adcaff8c 3px, transparent 5px),
+    radial-gradient(circle at 98% 56%, #faf0ff 0 2px, #c7b4f794 3px, transparent 5px),
+    radial-gradient(circle at 9% 94%, #dcf4ff 0 1px, #adcaff80 2px, transparent 4px),
+    radial-gradient(circle at 94% 12%, #e6d8ff 0 1px, #c7b4f794 2px, transparent 4px);
+}
+body[data-p6-motion="on"] #p6portrait { animation: p6-float 4.6s ease-in-out infinite; }
+body[data-p6-motion="on"] #p6portrait::after { animation: p6-halo 4.6s ease-in-out infinite; border-width: 2px; }
+body[data-p6-motion="on"] #p6portrait::before { animation: p6-bubbles 4.6s ease-in-out infinite; }
+body[data-p6-motion="on"] #p6portrait.p6-tapped { animation: p6-tap .95s ease-in-out both; }
+body[data-p6-motion="on"] #p6portrait.p6-tapped::after { animation: p6-ripple .9s ease-out both; }
+@keyframes p6-float {
+  0%,100% { transform: translateY(2px) scale(1); }
+  50% { transform: translateY(var(--p6-lift)) scale(1.035); }
+}
+@keyframes p6-halo {
+  0%,100% { opacity: .38; transform: scale(1); }
+  50% { opacity: .85; transform: scale(1.045); }
+}
+@keyframes p6-bubbles {
+  0%,100% { opacity: .45; transform: translateY(3px); }
+  50% { opacity: .95; transform: translateY(-8px); }
+}
+@keyframes p6-tap {
+  0%,100% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(3px) scale(.94); }
+  62% { transform: translateY(calc(var(--p6-lift) * .75)) scale(1.055); }
+}
+@keyframes p6-ripple {
+  0% { opacity: .95; transform: scale(.985); border-width: 3px; }
+  100% { opacity: 0; transform: scale(1.13); border-width: 1px; }
+}
 #p6bar { text-align: center; }
 #p6bar #p6visualMood { font-size: .9rem; margin: 5px 0 8px; color: #2e486d; }
 #p6bar details { text-align: left; margin: 8px auto 0; max-width: 400px; }
@@ -41,12 +73,13 @@ body[data-p6-mini="on"] main { max-width: 448px; padding: 12px; }
 body[data-p6-mini="on"] main > h1, body[data-p6-mini="on"] main > small { display: none; }
 body[data-p6-mini="on"] main > section:not([data-p6-panel="pet"]):not([data-p6-panel="focus"]) { display: none; }
 body[data-p6-mini="on"] main > section { margin: 8px 0; padding: 14px; }
-body[data-p6-mini="on"] #p6portrait { width: min(100%, 220px); }
+body[data-p6-mini="on"] #p6portrait { width: min(100%, 220px); --p6-lift: -9px; }
 body[data-p6-mini="on"] #clock { font-size: 38px; margin: 8px 0; }
 body[data-p6-mini="on"] #line { min-height: 0; margin: 9px 0; }
 body[data-p6-mini="on"] #p6bar details, body[data-p6-mini="on"] #p6install { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  #p6portrait, #p6portrait.p6-tapped { animation: none !important; transform: none !important; }
+  #p6portrait, #p6portrait.p6-tapped, #p6portrait::before, #p6portrait::after { animation: none !important; transform: none !important; }
+  #p6portrait::before { opacity: 0 !important; }
 }
 @media (max-width: 480px) {
   #p6bar button { padding: 10px; }
