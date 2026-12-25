@@ -97,7 +97,7 @@
       return [String(i+1)+' 日',...(r?cells({days:r.visited?1:0,study:r.study,work:r.work,rest:r.rest}):blank)];
     });
     rows.push(['本月',...cells(months[currentMonth-1])]);
-    const offset=new Date(Number(year),currentMonth-1,1).getDay();
+    const offset=(new Date(Number(year),currentMonth-1,1).getDay()+6)%7;
     const calendar=Array.from({length:42},(_,i)=>{const d=i-offset+1;if(d<1||d>count)return null;const date=year+'-'+month+'-'+String(d).padStart(2,'0'),r=dayRecords.get(date);return {d,today:d===currentDay,recorded:!!r,visited:r?.visited===true,study:Math.floor((r?.study||0)/60),work:Math.floor((r?.work||0)/60),rest:Math.floor((r?.rest||0)/60)};});
     const monthTotal='本月｜'+['陪伴 '+cells(months[currentMonth-1])[0],'讀書 '+duration(months[currentMonth-1].study),'工作 '+duration(months[currentMonth-1].work),'休息 '+duration(months[currentMonth-1].rest)].join(' · ');
     return {summary:year+' 年 '+currentMonth+' 月',rows,highlight:currentDay-1,heading:'日期',calendar,monthTotal,annual:currentMonth===12?months.map((m,i)=>[String(i+1)+' 月',...(m.recorded?cells(m):blank)]):null,annualTotal:currentMonth===12?'全年｜陪伴 '+totals.days+' 天 · 讀書 '+duration(totals.study)+' · 工作 '+duration(totals.work)+' · 休息 '+duration(totals.rest):''};
@@ -130,7 +130,7 @@
     if(view.annual)for(const values of view.annual){const cell=document.createElement('div');cell.className='p3annualCell';const title=document.createElement('strong');title.textContent=values[0];const line=document.createElement('span');line.textContent='伴 '+values[1]+' · 讀 '+values[2]+' · 工 '+values[3]+' · 休 '+values[4];cell.append(title,line);annualRows.append(cell);}
     grid.hidden=!view.calendar;table.hidden=!!view.calendar;setText('p3monthTotal',view.monthTotal||'');
     if(view.calendar){
-      for(const name of ['日','一','二','三','四','五','六']){const h=document.createElement('div');h.className='p3calHead';h.textContent=name;grid.append(h);}
+      for(const name of ['一','二','三','四','五','六','日']){const h=document.createElement('div');h.className='p3calHead';h.textContent=name;grid.append(h);}
       for(const d of view.calendar){const box=document.createElement('div');box.className='p3calCell';if(d){if(d.today)box.classList.add('p3calToday');const date=document.createElement('strong');date.textContent=String(d.d);box.append(date);if(d.visited){const dot=document.createElement('i');dot.className='p3calDot';dot.setAttribute('aria-hidden','true');box.append(dot);}if(d.recorded){for(const [label,minutes] of [['工作',d.work],['讀書',d.study],['休息',d.rest]]){const line=document.createElement('span');line.className='p3calEntry';const name=document.createElement('b');name.textContent=label;const time=document.createElement('span');time.textContent=calendarTime(minutes);line.append(name,time);box.append(line);}}else{const dash=document.createElement('span');dash.textContent='—';box.append(dash);}box.setAttribute('aria-label',d.d+' 日'+(d.recorded?('，陪伴 '+(d.visited?'有':'無')+'，讀書 '+d.study+' 分鐘，工作 '+d.work+' 分鐘，休息 '+d.rest+' 分鐘'):'，尚無紀錄'));}else box.classList.add('p3calBlank');grid.append(box);}
       return;
     }
