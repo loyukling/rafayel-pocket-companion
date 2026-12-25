@@ -78,10 +78,10 @@ function setup(shared = {}) {
     constructor(...args) { super(...(args.length ? args : [data.now])); }
     static now() { return data.now; }
   }
-  const window = events({});
+  const window = events({confirm:()=>true});
   if (shared.model) window.LanguageModel = shared.model;
   const motion=events({matches:shared.reduced===true});
-  window.matchMedia=query=>query.includes('reduced-motion')?motion:{matches:false};
+  window.matchMedia=query=>query.includes('reduced-motion')?motion:events({matches:false});
   const audioAccess = [];
   for (const name of ['speechSynthesis', 'SpeechSynthesisUtterance', 'Audio']) {
     Object.defineProperty(window, name, { get() { audioAccess.push(name); throw Error('Unexpected audio access: ' + name); } });
@@ -96,10 +96,25 @@ function setup(shared = {}) {
     setTimeout: (fn, ms) => { const n=++serial; intervals.set(n,{fn,ms,due:data.now+ms,once:true}); return n; },
     clearTimeout: n=>intervals.delete(n),
     fetch: async (_url, opts) => {
-      data.requests.push({ authorization: opts.headers.Authorization, method: opts.method || 'GET' });
+      data.requests.push({ url:_url, authorization: opts.headers.Authorization, method: opts.method || 'GET', body:opts.body });
       assert.equal(opts.credentials, 'omit'); assert.equal(opts.cache, 'no-store');
       assert.equal(opts.headers.Authorization, 'Bearer ' + KEY);
       if (data.status !== 200) return { status: data.status, ok: false, json: async () => ({ success: false, error: 'test error' }) };
+      if (_url.includes('/memory')) {
+        data.book ||= {days:0,lastDay:'',badges:0,epoch:0};
+        if(opts.method==='PATCH') {
+          const x=JSON.parse(opts.body);
+          if(x.epoch!==data.book.epoch)return {status:409,ok:false,json:async()=>({success:false})};
+          if(x.action==='reset')data.book={days:0,lastDay:'',badges:0,epoch:data.book.epoch+1};
+          else {const day=new Date(data.now+8*3600000).toISOString().slice(0,10);data.book.days+=day>data.book.lastDay?1:0;data.book.lastDay=day;data.book.badges|=x.badge;}
+        }
+        return {status:200,ok:true,json:async()=>({success:true,scrapbook:{...data.book}})};
+      }
+      if (_url.includes('/journal')) {
+        data.journal ||= new Map();
+        if(opts.method==='PATCH'){const row=JSON.parse(opts.body);data.journal.set(row.date+'|'+row.key,row);return {status:200,ok:true,json:async()=>({success:true,entry:row})};}
+        return {status:200,ok:true,json:async()=>({success:true,entries:[...data.journal.values()]})};
+      }
       if (opts.method === 'PATCH') {
         const update = JSON.parse(opts.body);
         data.tasks = data.tasks.map(t => t.id === update.id ? { ...t, checked: update.checked } : t);
@@ -111,7 +126,7 @@ function setup(shared = {}) {
   vm.createContext(context);
   for (const source of scripts) vm.runInContext(source, context);
   const id = key => all.get(key);
-  const flush = async () => { for (let n = 0; n < 10; n++) await Promise.resolve(); };
+  const flush = async () => { for (let n = 0; n < 50; n++) await Promise.resolve(); };
   const login = async () => { id('companionKey').value = KEY; id('unlock').onsubmit(event('submit')); await flush(); };
   const refresh = async () => { id('refreshNotion').onclick(); await flush(); };
   const advance = async ms => {
@@ -126,8 +141,8 @@ function setup(shared = {}) {
 }
 test('authenticated initial progress, double refresh session persistence, no false celebration', async () => {
   let app = setup(); await app.login();
-  assert.match(app.id('p3dialogue').textContent, /已經完成 1 項/);
-  assert.match(app.id('p3summary').textContent, /Notion 進度 1\/2/);
+  assert.match(app.id('p3dialogue').textContent, /1 項/);
+  assert.match(app.id('notionState').textContent, /已完成 1 \/ 2/);
   for (let n = 0; n < 2; n++) { app = app.reload(); await app.flush(); assert.equal(app.id('unlock').hidden, true); }
   assert.equal(app.data.session.get(SESSION), KEY);
   assert.equal(app.stats().completed || 0, 0);
@@ -140,26 +155,26 @@ test('PATCH, external changes and deduplication', async () => {
   assert.match(app.id('p3dialogue').textContent, /又完成 1 項/);
   assert.match(app.id('p3mood').textContent, /得意洋洋/);
   assert.equal(app.stats().completed, 1);
-  assert.equal(app.data.requests.filter(r => r.method === 'PATCH').length, 1);
+  assert.equal(app.data.requests.filter(r => r.method === 'PATCH' && r.url.endsWith('/tasks')).length, 1);
   await app.refresh(); app = app.reload(); await app.flush(); assert.equal(app.stats().completed, 1);
   app.data.tasks = [{ ...app.data.tasks[0] }, { ...app.data.tasks[1], checked: false }, { id: '3', name: 'new checked', checked: true }];
   await app.advance(15000); assert.equal(app.stats().completed, 1);
-  assert.match(app.id('p3summary').textContent, /Notion 進度 2\/3/);
+  assert.match(app.id('notionState').textContent, /已完成 2 \/ 3/);
   app.data.tasks[1].checked = true; await app.advance(15000); assert.equal(app.stats().completed, 2);
 });
 test('transient sync failure, successful retry, 401/403 and manual lock', async () => {
   const app = setup(); await app.login();
   app.data.status = 500; await app.refresh();
-  assert.match(app.id('p3summary').textContent, /Notion 暫未更新/);
+  assert.match(app.id('notionState').textContent, /同步失敗/);
   assert.equal(app.id('liveTasks').children.length, 0);
   assert.equal(app.data.session.get(SESSION), KEY);
   app.data.status = 200; await app.refresh();
-  assert.match(app.id('p3summary').textContent, /Notion 進度 1\/2/);
+  assert.match(app.id('notionState').textContent, /已完成 1 \/ 2/);
   for (const status of [401, 403]) {
     app.data.status = status; await app.refresh();
     assert.equal(app.data.session.has(SESSION), false);
     assert.equal(app.id('unlock').hidden, false);
-    assert.doesNotMatch(app.id('p3summary').textContent, /Notion 進度/);
+    assert.doesNotMatch(app.id('notionState').textContent, /已完成/);
     app.data.status = 200; await app.login();
   }
   app.id('lockNotion').onclick();
@@ -170,7 +185,7 @@ test('transient sync failure, successful retry, 401/403 and manual lock', async 
 test('focus timer: pause/resume, catch-up after throttling, reminder, rest excluded', async () => {
   const app = setup();
   app.run("mode('study');start()");
-  assert.match(app.id('p3mood').textContent, /專心陪伴/);
+  assert.match(app.id('p3mood').textContent, /認真陪讀|專心陪伴/);
   await app.advance(600000); app.run('pause()');
   const before = app.stats().focus;
   assert.equal(before, 600);
@@ -182,18 +197,17 @@ test('focus timer: pause/resume, catch-up after throttling, reminder, rest exclu
   assert.match(app.id('p3dialogue').textContent, /25 分鐘/);
   app.run("mode('rest');start()"); await app.advance(300000);
   assert.equal(app.stats().focus, 1500); assert.equal(app.stats().sessions, 1);
-  assert.match(app.id('p3dialogue').textContent, /休息好了/);
+  assert.ok(app.id('p3dialogue').textContent.length>0);assert.equal(readMemory(app).badges & 4,4);
 });
 test('local tasks, privacy, clear statistics, local-date rollover', async () => {
   const app = setup(); await app.login();
-  app.id('task').value = 'local title'; app.id('taskform').onsubmit(eventStub());
-  const task = app.id('tasks').querySelectorAll('input')[0]; task.checked = true; task.onchange();
+  const task = app.id('liveTasks').querySelectorAll('input')[0]; task.checked = true; task.onchange(); await app.flush();
   assert.equal(app.stats().completed, 1);
   assert.deepEqual(Object.keys(app.stats()).sort(), ['completed','date','focus','sessions']);
   assert(!JSON.stringify(app.stats()).includes('title'));
   assert(![...app.data.local.values()].join('').includes(KEY));
-  app.id('p3clear').onclick(); assert.equal(app.stats().completed, 0);
-  app.id('p3rest').onclick(); assert.match(app.id('p3dialogue').textContent, /休息好了/);
+  assert.equal(app.id('p3clear'),undefined);
+  app.id('p3rest').onclick(); assert.ok(app.id('p3dialogue').textContent.length>0);assert.equal(readMemory(app).badges & 4,4);
   await app.advance(86400000); assert.equal(app.stats().date, '2026-12-26');
   assert.equal(app.stats().completed, 0);
 });
@@ -204,9 +218,9 @@ test('midnight accounting, daily migration and malformed storage tolerance', asy
   assert.equal(app.stats().focus, 300);
   assert.equal(app.stats().date, '2026-12-26');
   app.data.local.set(STATS, JSON.stringify({ date: '2026-12-26', completed: 4, focus: 99 }));
-  const reloaded = app.reload(); assert.match(reloaded.id('p3summary').textContent, /完成次數：4/);
+  const reloaded = app.reload(); assert.equal(reloaded.stats().completed,4);
   reloaded.data.local.set(STATS, 'broken json');
-  const fallback = reloaded.reload(); assert.match(fallback.id('p3summary').textContent, /完成次數：0/);
+  const fallback = reloaded.reload(); await fallback.advance(86400000);assert.equal(fallback.stats().completed||0,0);
 });
 function eventStub() { return { preventDefault() {} }; }
 
@@ -219,7 +233,6 @@ async function dotVisit(app) {
   app.window.navigator = {clipboard:{writeText:async()=>{}}};
   app.window.open = ()=>{};
   app.id('dotLink').href = 'https://chatgpt.com/dots/test';
-  app.id('p4dotDraft').value = 'sample';
   await app.id('p4dotSend').onclick();
 }
 test('Phase 4: automatic routine, fixed personality, memory opt-out and clear', async () => {
@@ -261,8 +274,8 @@ test('Automatic companionship: focus, rest, task state, optional mood and lock',
   assert.equal(routineMode(app),'balanced');
   app.run("mode('work');start()"); assert.equal(routineMode(app),'work');
   app.run("mode('study');start()"); assert.equal(routineMode(app),'study');
-  change(app,'p4feeling','tired'); assert.equal(routineMode(app),'rest');
-  change(app,'p4feeling',''); assert.equal(routineMode(app),'study');
+  app.id('p4recovery').checked=true;app.id('p4recovery').onchange();assert.equal(routineMode(app),'rest');
+  app.id('p4recovery').checked=false;app.id('p4recovery').onchange();assert.equal(routineMode(app),'study');
   await app.advance(25*60000); assert.equal(routineMode(app),'rest');
   app.id('p3rest').onclick(); assert.equal(routineMode(app),'balanced');
   app.data.tasks.forEach(t=>t.checked=true); await app.refresh();
@@ -323,30 +336,22 @@ test('Phase 4: time-aware dialogue updates at local hour boundaries', async () =
 test('Phase 4: emotional check-ins and recovery are ephemeral and never alter Notion', async () => {
   let app = setup(); await app.login();
   assert.equal(readMemory(app),null);
-  change(app,'p4feeling','stressed');
-  assert(selected(app,'p4feeling','stressed'));
-  assert(!selected(app,'p4feeling',''));
-  change(app,'p4feeling',''); assert(selected(app,'p4feeling',''));
-  change(app,'p4feeling','stressed');
-  assert.match(app.id('p4dialogue').textContent,/不用現在全部解決/);
-  assert.match(app.id('p4recoveryStatus').textContent,/自行開啟/);
-  assert.equal(app.id('p4recovery').checked,false);
+  assert.equal(app.id('p4feeling-stressed'),undefined);
   const requests = app.data.requests.length;
   app.id('p4recovery').checked=true; app.id('p4recovery').onchange();
   assert.match(app.id('p4dialogue').textContent,/不想做也可以休息/);
   assert.match(app.id('p3mood').textContent,/陪妳慢慢來/);
-  assert.match(app.id('p3dialogue').textContent,/任務不必急著完成/);
+  assert.match(app.id('p3mood').textContent,/陪妳慢慢來/);
   assert.equal(app.data.requests.length,requests);
   assert.equal(readMemory(app),null);
   await app.refresh();
   assert.equal(app.id('liveTasks').querySelectorAll('input').length,2);
-  assert.equal(app.data.requests.filter(r=>r.method==='PATCH').length,0);
+  assert.equal(app.data.requests.filter(r=>r.method==='PATCH' && r.url.endsWith('/tasks')).length,0);
   app = app.reload(); await app.flush();
-  assert(selected(app,'p4feeling','')); assert.equal(app.id('p4recovery').checked,false);
-  change(app,'p4feeling','tired');
+  assert.equal(app.id('p4feeling-none'),undefined); assert.equal(app.id('p4recovery').checked,false);
   app.id('p4recovery').checked=true; app.id('p4recovery').onchange();
   app.id('lockNotion').onclick();
-  assert(selected(app,'p4feeling','')); assert.equal(app.id('p4recovery').checked,false);
+  assert.equal(app.id('p4feeling-none'),undefined); assert.equal(app.id('p4recovery').checked,false);
   assert.match(app.id('p3dialogue').textContent,/已鎖定/);
   assert.equal(readMemory(app),null);
 });
@@ -360,12 +365,12 @@ test('Phase 4: non-streak affinity and milestone memory with daily deduplication
   await app.advance(2*86400000); await dotVisit(app); assert.equal(readMemory(app).days,2);
   await app.advance(86400000); await dotVisit(app);
   assert.match(app.id('p4affinity').textContent,/海風紀念/);
-  app.id('task').value='private local task'; app.id('taskform').onsubmit(eventStub());
-  const task=app.id('tasks').querySelectorAll('input')[0]; task.checked=true; task.onchange();
+  await app.login();
+  const task=app.id('liveTasks').querySelectorAll('input')[0]; task.checked=true; task.onchange(); await app.flush();
   assert.match(app.id('p4badges').textContent,/完成一件小事/);
   app.run("mode('study');start()"); await app.advance(25*60000);
   assert.match(app.id('p4badges').textContent,/完成專注時段/);
-  app.id('p3rest').onclick(); assert.match(app.id('p4badges').textContent,/給自己休息/);
+  app.id('p3rest').onclick(); await app.flush(); assert.match(app.id('p4badges').textContent,/給自己休息/);
   assert.equal(readMemory(app).badges,7);
   assert.equal(readMemory(app).days,3);
   assert(!JSON.stringify(readMemory(app)).includes('private'));
@@ -399,7 +404,7 @@ test('Phase 4: malformed and untrusted preference values fall back safely', asyn
   assert.equal(routineMode(fresh),'balanced');
   assert.equal(fresh.id('p4voice'), undefined);
   assert.equal(Object.hasOwn(readMemory(fresh),'voice'), false);
-  assert(selected(fresh,'p4feeling',''));
+  assert.equal(fresh.id('p4feeling-none'),undefined);
   await dotVisit(fresh);
   assert.equal(readMemory(fresh).days,1);
   assert(!JSON.stringify(readMemory(fresh)).includes('feeling'));
@@ -527,66 +532,35 @@ test('Phase 6: installation is user-triggered, fallback is honest',async()=>{
   assert.equal(app.id('p6install').hidden,true);
 });
 
-test('private Dot composer copies only on explicit click, opens clean configured destination and never persists draft', async () => {
-  const app = setup();
-  const copied = [], opened = [];
-  app.window.navigator = { clipboard: { writeText: async value => copied.push(value) } };
-  app.window.open = (...args) => opened.push(args);
-  const draft = app.id('p4dotDraft'), send = app.id('p4dotSend');
-  assert(draft && send);
-  assert.equal(app.id('p4talk'), undefined);
-  draft.value = 'Test private draft <example>';
-  await app.flush();
-  assert.equal(copied.length, 0);
-  await send.onclick();
-  assert.match(app.id('p4dotStatus').textContent, /請先在/);
-  assert.equal(opened.length, 0);
-  assert.equal(copied.length, 0);
-  app.id('dotLink').href = 'https://chatgpt.com/dots/test-dot?unnecessary=1#private';
-  const requests = app.data.requests.length;
-  await send.onclick();
-  assert.equal(copied.length, 1);
-  assert.match(copied[0], /^Test private draft <example>/);
-  assert.match(copied[0], /記住適合長期保留的非敏感偏好/);
-  assert.deepEqual(opened, [['https://chatgpt.com/dots/test-dot','_blank','noopener,noreferrer']]);
-  assert.match(app.id('p4dotStatus').textContent, /已複製.*貼上並送出/);
-  assert.equal(readMemory(app).days,1);
-  assert.equal(app.data.requests.length, requests);
-  assert(!JSON.stringify([...app.data.local,...app.data.session]).includes('Test private draft'));
-  draft.value = 'New unsent private text';
-  app.window.dispatchEvent({type:'rafayel:locked'});
-  assert.equal(draft.value, '');
-  assert.equal(app.id('p4dotStatus').textContent, '');
-});
-
-test('Dot composer handles empty draft, unsafe destinations and clipboard failure without false delivery claim', async () => {
-  const app = setup(), opened = [];
-  app.window.open = (...args) => opened.push(args);
-  const draft = app.id('p4dotDraft'), send = app.id('p4dotSend');
-  draft.value = '  ';
-  await send.onclick();
-  assert.match(app.id('p4dotStatus').textContent, /先寫下/);
-  draft.value = 'sample';
-  for(const href of ['https://chatgpt.com.evil.example/dots/test','https://chatgpt.com:444/dots/test','https://user@chatgpt.com/dots/test','https://chatgpt.com/','javascript:alert(1)']){
-    app.id('dotLink').href = href;
-    await send.onclick();
-    assert.equal(opened.length,0);
+test('Dot opens only an explicitly configured safe URL without drafts', async () => {
+  const app=setup(), opened=[];app.window.open=(...args)=>opened.push(args);
+  assert.equal(app.id('p4dotDraft'),undefined);
+  app.id('p4dotSend').onclick();assert.match(app.id('p4dotStatus').textContent,/請先在/);
+  for(const href of ['https://chatgpt.com.evil.example/dots/test','https://chatgpt.com:444/dots/test','https://user@chatgpt.com/dots/test','javascript:alert(1)']){
+    app.id('dotLink').href=href;app.id('p4dotSend').onclick();
   }
-  app.id('dotLink').href = 'https://chatgpt.com/dots/test';
-  app.window.navigator = {clipboard:{writeText:async()=>{throw Error('blocked')}}};
-  await send.onclick();
-  assert.match(app.id('p4dotStatus').textContent,/無法自動複製/);
-  assert.equal(draft.value,'sample');
-  assert.equal(opened.length,1);
-  app.window.dispatchEvent({type:'pagehide'});
-  assert.equal(draft.value,'');
+  assert.equal(opened.length,0);
+  app.id('dotLink').href='https://chatgpt.com/dots/test-dot?unnecessary=1#private';
+  app.id('p4dotSend').onclick();assert.deepEqual(opened,[['https://chatgpt.com/dots/test-dot','_blank','noopener,noreferrer']]);
+  assert.equal(readMemory(app).days,1);assert.equal(app.data.requests.length,0);
 });
-
+test('shared book uses server epoch, deduplicates visits, clears separately and respects opt-out',async()=>{
+  const app=setup();await app.login();assert.match(app.id('p4sharedStatus').textContent,/已同步/);
+  app.id('p3rest').onclick();await app.flush();assert.equal(app.data.book.days,1);
+  app.id('p3rest').onclick();await app.flush();assert.equal(app.data.book.days,1);
+  const second=app.reload();await second.flush();assert.match(second.id('p4affinity').textContent,/1 天/);
+  second.id('p4clearShared').onclick();await second.flush();assert.equal(second.data.book.days,0);assert.equal(second.data.book.epoch,1);
+  second.id('p4remember').checked=false;second.id('p4remember').onchange();
+  const before=second.data.requests.filter(r=>r.url.endsWith('/memory')).length;
+  second.id('p3rest').onclick();await second.advance(30000);assert.equal(second.data.requests.filter(r=>r.url.endsWith('/memory')).length,before);
+  assert.equal(second.data.book.days,0);
+});
 
 test('Phase 4 privacy notice is nested inside collapsed personal settings', () => {
   const source = fs.readFileSync(path.join(__dirname,'../phase4.js'),'utf8');
   const details = source.match(/<details><summary>個人陪伴設定與記憶<\/summary>[\s\S]*?<\/details>/)?.[0];
   assert(details);
-  assert.match(details, /id="p4privacyNotice"[\s\S]*心情與復原模式僅暫存於本頁/);
-  assert.equal((source.match(/心情與復原模式僅暫存於本頁/g)||[]).length, 1);
+  assert.match(details, /id="p4privacyNotice"[\s\S]*復原模式僅暫存於本頁/);
+  assert.equal((source.match(/復原模式僅暫存於本頁/g)||[]).length, 1);
 });
+

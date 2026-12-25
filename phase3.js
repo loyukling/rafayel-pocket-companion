@@ -170,6 +170,7 @@
     if(!force&&Date.now()-lastJournalRequest<120000)return;
     lastJournalRequest=Date.now();journalBusy=true;
     const generation=journalGeneration,controller=new AbortController();journalAbort=controller;
+    const timeout=setTimeout(()=>controller.abort(),12000);
     const headers={Authorization:'Bearer '+key,'Content-Type':'application/json'};
     try {
       const dirty=Object.values(diary).filter(r=>jKey(r.key)&&r.visited&&r.uploaded!==JSON.stringify(snapshot(r))).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
@@ -194,7 +195,7 @@
       }
       if(generation===journalGeneration)journalStatus='已自動同步至 Notion';
     }catch{if(generation===journalGeneration)journalStatus='本機紀錄已保留；背景同步待重試。';}
-    finally{if(generation===journalGeneration){journalBusy=false;journalAbort=null;showYear();}}
+    finally{clearTimeout(timeout);if(generation===journalGeneration){journalBusy=false;journalAbort=null;showYear();}}
   }
 
   let previous = null, current = null, syncState = 'unknown';
@@ -354,6 +355,7 @@
     syncState = 'locked';
     journalUnlocked=false;journalGeneration++;journalAbort?.abort();journalAbort=null;journalBusy=false;remoteDiary=[];lastJournalRequest=0;journalStatus='本機紀錄';
     message('陪伴已鎖定。想聊天的時候，我就在這裡。');
+    showYear();
     paint();
   });
   window.addEventListener('rafayel:recovery', event => {
@@ -428,3 +430,4 @@
   talk();
   paint();
 })();
+
