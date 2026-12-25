@@ -395,7 +395,7 @@
     const book = sharedBook || memory;
     const level = book.days >= 7 ? '星海收藏' : book.days >= 3 ? '海風紀念' : book.days >= 1 ? '小浪花' : '初見海洋';
     setText('p4affinity', level + ' · 累計陪伴紀念日 ' + book.days + ' 天（不必連續；不會扣分）');
-    setText('p4sharedStatus', sharedStatus);
+    setText('p4sharedStatus', sharedStatus + (sharedBook ? ' · 本機紀念冊另保留 '+memory.days+' 天' : ''));
     id('p4clearShared').disabled = !memory.enabled || !sharedReady || sharedBusy || !sharedBook;
     const badges = Object.entries({ task:'完成一件小事',focus:'完成專注時段',rest:'給自己休息' })
       .filter(([key]) => book.badges & badgeTypes[key]).map(([, label])=>'🐚 '+label);
