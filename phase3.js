@@ -65,7 +65,13 @@
     return '悠閒陪伴 🐟';
   }
   function paint() {
-    setText('p3mood', '祁煜的心情：' + mood());
+    const moodText = mood();
+    setText('p3mood', '祁煜的心情：' + moodText);
+    const visual = ({ '陪妳慢慢來 🫧':'recovery', '關心妳 💜':'concern', '陪妳休息 🫧':'rest', '專心陪伴 🌊':'focus', '得意洋洋 ✨':'proud', '替妳開心 ✨':'happy', '悠閒陪伴 🐟':'idle' })[moodText] || 'idle';
+    if (id('p3mood').dataset.visualMood !== visual) {
+      id('p3mood').dataset.visualMood = visual;
+      window.dispatchEvent(new CustomEvent('rafayel:visual-mood', { detail: { mood: visual, label: moodText } }));
+    }
     const progress = current ? ' · Notion 進度 ' + current.completed + '/' + current.total
       : syncState === 'failed' ? ' · Notion 暫未更新' : '';
     setText('p3summary', '今日觀察到的任務完成次數：' + stats.completed + ' · 專注 ' +

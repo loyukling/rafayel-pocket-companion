@@ -1,0 +1,54 @@
+/* Phase 6 keeps the supplied portrait and ocean background intact. */
+body[data-p6-period]::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: var(--p6-sky, transparent);
+}
+body[data-p6-period="morning"] { --p6-sky: linear-gradient(150deg, #d5ccf31c, #78cbe905 60%); }
+body[data-p6-period="day"] { --p6-sky: linear-gradient(150deg, #bce7ff0c, transparent); }
+body[data-p6-period="evening"] { --p6-sky: linear-gradient(150deg, #ad8ad61c, #456aa01c 70%); }
+body[data-p6-period="night"] { --p6-sky: linear-gradient(150deg, #25336134, #090f313d); }
+body[data-p6-period] main { position: relative; z-index: 1; }
+#p6portrait {
+  --p6-glow: #b9d9f5a0;
+  position: relative; isolation: isolate; display: block; width: min(100%, 340px);
+  padding: 0; margin: auto; border: 0; border-radius: 24px; background: transparent;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transform-origin: center center;
+}
+#p6portrait:hover { background: transparent; }
+#p6portrait:focus-visible { outline: 3px solid #f2e7ff; outline-offset: 5px; }
+#p6portrait #portrait { width: 100%; box-shadow: 0 12px 35px #173b6040, 0 0 25px var(--p6-glow); }
+#p6portrait::after {
+  content: ""; pointer-events: none; position: absolute; inset: -7px;
+  border-radius: 29px; border: 1px solid var(--p6-glow);
+  box-shadow: 0 0 21px var(--p6-glow); opacity: .48;
+}
+#p6portrait[data-mood="focus"] { --p6-glow: #70bdecad; }
+#p6portrait[data-mood="happy"], #p6portrait[data-mood="proud"] { --p6-glow: #e0ccffb8; }
+#p6portrait[data-mood="rest"], #p6portrait[data-mood="recovery"] { --p6-glow: #a6dbd8ba; }
+#p6portrait[data-mood="concern"] { --p6-glow: #c0a5eac2; }
+body[data-p6-motion="on"] #p6portrait { animation: p6-float 6s ease-in-out infinite; }
+body[data-p6-motion="on"] #p6portrait.p6-tapped { animation: p6-tap .58s ease-out both; }
+@keyframes p6-float { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.008); } }
+@keyframes p6-tap { 0%,100% { transform: scale(1); } 32% { transform: scale(.975); } 68% { transform: scale(1.018); } }
+#p6bar { text-align: center; }
+#p6bar #p6visualMood { font-size: .9rem; margin: 5px 0 8px; color: #2e486d; }
+#p6bar details { text-align: left; margin: 8px auto 0; max-width: 400px; }
+#p6bar details label { display: inline-block; margin: 7px 8px 0 0; }
+#p6bar #p6installStatus { font-size: .85rem; }
+#p6miniLock[hidden], #p6install[hidden], #p6installStatus[hidden] { display: none !important; }
+body[data-p6-mini="on"] main { max-width: 448px; padding: 12px; }
+body[data-p6-mini="on"] main > h1, body[data-p6-mini="on"] main > small { display: none; }
+body[data-p6-mini="on"] main > section:not([data-p6-panel="pet"]):not([data-p6-panel="focus"]) { display: none; }
+body[data-p6-mini="on"] main > section { margin: 8px 0; padding: 14px; }
+body[data-p6-mini="on"] #p6portrait { width: min(100%, 220px); }
+body[data-p6-mini="on"] #clock { font-size: 38px; margin: 8px 0; }
+body[data-p6-mini="on"] #line { min-height: 0; margin: 9px 0; }
+body[data-p6-mini="on"] #p6bar details, body[data-p6-mini="on"] #p6install { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #p6portrait, #p6portrait.p6-tapped { animation: none !important; transform: none !important; }
+}
+@media (max-width: 480px) {
+  #p6bar button { padding: 10px; }
+  body[data-p6-mini="on"] main > section { padding: 10px; }
+}
