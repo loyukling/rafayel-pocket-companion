@@ -37,7 +37,7 @@
   const jDate=x=>typeof x==='string'&&/^20\d\d-\d\d-\d\d$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
   const jKey=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(x);
   const randomRecord=()=>{try{return crypto.randomUUID()}catch{return ''}};
-  let diary={},remoteDiary=[],journalUnlocked=false,journalBusy=false,journalAbort=null,journalGeneration=0,lastJournalRequest=0,lastJournalWrite=0,journalStable=true,journalStatus='本機紀錄；解鎖後同步 Notion。',lastDiaryPaint='';
+  let diary={},remoteDiary=[],journalUnlocked=false,journalBusy=false,journalAbort=null,journalGeneration=0,lastJournalRequest=0,lastJournalWrite=0,journalStable=true,journalStatus='本機紀錄',lastDiaryPaint='';
   function cleanRow(date,x={}) {
     const r={date,key:jKey(x.key)?x.key:randomRecord(),visited:x.visited===true,uploaded:typeof x.uploaded==='string'?x.uploaded:''};
     for(const k of jFields)r[k]=Math.min(safeNumber(x[k]),['tasks','sessions'].includes(k)?10000:86400);
@@ -143,8 +143,8 @@
           remoteDiary=reply.entries.filter(safeRemote);
         }
       }
-      if(generation===journalGeneration)journalStatus='Notion 已同步；各裝置每日快照合併顯示。';
-    }catch{if(generation===journalGeneration)journalStatus='Notion 日誌同步暫未成功；本機紀錄仍保留，稍後重試。';}
+      if(generation===journalGeneration)journalStatus='已自動同步至 Notion';
+    }catch{if(generation===journalGeneration)journalStatus='本機紀錄已保留；背景同步待重試。';}
     finally{if(generation===journalGeneration){journalBusy=false;journalAbort=null;showYear();}}
   }
 
@@ -152,7 +152,7 @@
   let active = null, selectedMode = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
-  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><p id="p3yearSummary"></p><table style="width:100%;table-layout:fixed;text-align:center;font-size:0.9em;overflow-wrap:anywhere"><thead><tr><th scope="col">月份</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table><p id="p3review"></p><p id="p3journalStatus" role="status"></p><p><small>陪伴以小窩開啟的日期計算；— 表示尚無紀錄。解鎖 Notion 後自動同步。</small></p></div><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 解鎖後自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
+  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><p id="p3yearSummary"></p><table style="width:100%;table-layout:fixed;text-align:center;font-size:0.9em;overflow-wrap:anywhere"><thead><tr><th scope="col">月份</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table><p id="p3review"></p><p id="p3journalStatus" role="status"></p><p><small>陪伴以小窩開啟的日期計算；— 表示尚無紀錄。</small></p></div><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
   id('clock').closest('section').after(panel);
 
   function setText(name, value) {
@@ -259,7 +259,7 @@
     previous = null;
     current = null;
     syncState = 'locked';
-    journalUnlocked=false;journalGeneration++;journalAbort?.abort();journalAbort=null;journalBusy=false;remoteDiary=[];lastJournalRequest=0;journalStatus='日誌本機保存；Notion 已鎖定。';
+    journalUnlocked=false;journalGeneration++;journalAbort?.abort();journalAbort=null;journalBusy=false;remoteDiary=[];lastJournalRequest=0;journalStatus='本機紀錄';
     message('陪伴已鎖定。想聊天的時候，我就在這裡。');
     paint();
   });
@@ -331,6 +331,7 @@
   window.addEventListener('pagehide', () => { advance(); journalPersist(true); });
   document.addEventListener('visibilitychange', () => { if(!document.hidden)visitJournal();advance(); paint();if(!document.hidden)void syncJournal(); });
   setInterval(() => { advance(); if(!document.hidden)visitJournal(); paint();showYear(); }, 1000);
+  setInterval(() => { if(!document.hidden)void syncJournal(); }, 30000);
   talk();
   paint();
 })();
