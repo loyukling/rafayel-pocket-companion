@@ -4,7 +4,13 @@
   const id = name => document.getElementById(name);
   const KEY = 'rafayel-phase4-memory-v1';
   const defaults = () => ({ enabled: true, style: 'playful', routine: 'balanced', days: 0, lastDay: '', badges: 0 });
-  const allowed = { style: ['playful', 'gentle', 'concise'], routine: ['balanced', 'study', 'work', 'rest'] };
+  const feelings = [['none','不想回答／清除心情'],['good','還不錯'],['neutral','普普通通'],['tired','有點累'],['stressed','壓力有點大']];
+  const routines = [['balanced','工作與生活平衡'],['study','讀書與學習'],['work','工作與專注'],['rest','休息與放鬆']];
+  const choiceButtons = (prefix, options) => options.map(([value, label]) =>
+    `<button type="button" id="${prefix}-${value}" aria-pressed="false">${label}</button>`).join('');
+  function choiceState(prefix, options, selected) {
+    for (const [value] of options) id(prefix + '-' + value).setAttribute('aria-pressed', String(value === selected));
+  }
   const badgeTypes = { task: 1, focus: 2, rest: 4 };
   const today = () => {
     const d = new Date();
@@ -19,13 +25,13 @@
       const result = defaults();
       if (v?.enabled === false) result.enabled = false;
       else {
-        for (const field of Object.keys(allowed)) if (allowed[field].includes(v?.[field])) result[field] = v[field];
+        if (routines.some(([value]) => value === v?.routine)) result.routine = v.routine;
         if (Number.isSafeInteger(v?.days) && v.days >= 0) result.days = Math.min(v.days, 36500);
         if (typeof v?.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.lastDay)) result.lastDay = v.lastDay;
         if (Number.isSafeInteger(v?.badges) && v.badges >= 0 && v.badges <= 7) result.badges = v.badges;
       }
-      // Remove the retired voice preference from older records without losing saved preferences or milestones.
-      if (v && Object.prototype.hasOwnProperty.call(v, 'voice')) {
+      // Retire previous voice settings and pin the personality to playful, preserving routine and milestones.
+      if (v && (Object.prototype.hasOwnProperty.call(v, 'voice') || (v.enabled !== false && v.style !== 'playful'))) {
         try { localStorage.setItem(KEY, JSON.stringify(result.enabled ? result : { enabled: false })); }
         catch { storageOK = false; }
       }
@@ -37,10 +43,8 @@
   const panel = document.createElement('section');
   panel.innerHTML = `<h2>🐚 私人陪伴</h2>
     <p id="p4greeting"></p>
-    <p><label for="p4feeling">今天感覺如何？</label>
-    <select id="p4feeling" style="padding:8px;border:1px solid #b6c6e0;border-radius:10px;color:#173b60;background:#f5f9ff;max-width:100%">
-      <option value="">不想回答／清除心情</option><option value="good">還不錯</option><option value="neutral">普普通通</option><option value="tired">有點累</option><option value="stressed">壓力有點大</option>
-    </select></p>
+    <p id="p4feelingLabel">今天感覺如何？</p>
+    <div id="p4feeling" class="p4choices" role="group" aria-labelledby="p4feelingLabel">${choiceButtons('p4feeling', feelings)}</div>
     <p id="p4dialogue" aria-live="polite"></p>
     <div><button type="button" id="p4talk">說句話</button></div>
     <h3>復原模式</h3>
@@ -49,8 +53,9 @@
     <h3>海洋紀念冊 · 親密陪伴</h3>
     <p id="p4affinity"></p><p id="p4badges"></p>
     <details><summary>個人陪伴設定與記憶</summary>
-      <p><label for="p4style">對話風格</label> <select id="p4style"><option value="playful">傲嬌碎嘴魚</option><option value="gentle">溫柔陪伴</option><option value="concise">簡短鼓勵</option></select></p>
-      <p><label for="p4routine">偏好的日常陪伴</label> <select id="p4routine"><option value="balanced">工作與生活平衡</option><option value="study">讀書與學習</option><option value="work">工作與專注</option><option value="rest">休息與放鬆</option></select></p>
+      <p>對話風格：<strong id="p4style">傲嬌碎嘴魚</strong></p>
+      <p id="p4routineLabel">偏好的日常陪伴</p>
+      <div id="p4routine" class="p4choices" role="group" aria-labelledby="p4routineLabel">${choiceButtons('p4routine', routines)}</div>
       <p><label><input type="checkbox" id="p4remember"> 記住非敏感的偏好與紀念冊</label></p>
       <button type="button" id="p4clearMemory">清除陪伴記憶</button>
       <p id="p4memoryStatus" role="status"></p>
@@ -73,8 +78,8 @@
       memory.enabled ? '非敏感偏好與紀念冊會保存在此瀏覽器，可隨時清除。' : '本機記憶已停用，這一頁的互動不會保存。');
   }
   function settings() {
-    id('p4style').value = memory.style;
-    id('p4routine').value = memory.routine;
+    setText('p4style', '傲嬌碎嘴魚');
+    choiceState('p4routine', routines, memory.routine);
     id('p4remember').checked = memory.enabled;
     memoryStatus();
   }
@@ -108,6 +113,8 @@
     return routine[memory.routine][variant];
   }
   function render() {
+    choiceState('p4feeling', feelings, feeling || 'none');
+    choiceState('p4routine', routines, memory.routine);
     setText('p4greeting', timeGreeting());
     setText('p4dialogue', respond());
     setText('p4recoveryStatus', recovery ? '復原模式已開啟：不催促完成任務。保留原本的專注計時、Notion 同步與統計。若需要，請自行暫停計時。' :
@@ -142,20 +149,18 @@
     window.dispatchEvent(new CustomEvent('rafayel:recovery', { detail: { enabled: recovery } }));
     render();
   }
-  id('p4feeling').onchange = () => {
-    const value = id('p4feeling').value;
-    feeling = ['good','neutral','tired','stressed'].includes(value) ? value : '';
-    render();
-  };
+  for (const [value] of feelings) {
+    id('p4feeling-' + value).onclick = () => {
+      feeling = value === 'none' ? '' : value;
+      render();
+    };
+  }
   id('p4talk').onclick = () => { rememberVisit(); quote++; render(); };
   id('p4recovery').onchange = () => setRecovery(id('p4recovery').checked);
-  for (const [name, field] of [['p4style','style'],['p4routine','routine']]) {
-    id(name).onchange = () => {
-      const value = id(name).value;
-      if (allowed[field].includes(value)) {
-        memory[field] = value;
-        if (memory.enabled) persist();
-      }
+  for (const [value] of routines) {
+    id('p4routine-' + value).onclick = () => {
+      memory.routine = value;
+      if (memory.enabled) persist();
       render();
     };
   }
@@ -184,7 +189,7 @@
   });
   window.addEventListener('rafayel:rested', () => { rememberVisit('rest'); render(); });
   window.addEventListener('rafayel:locked', () => {
-    feeling = ''; id('p4feeling').value = '';
+    feeling = '';
     if (recovery) setRecovery(false); else render();
   });
   window.addEventListener('storage', event => {

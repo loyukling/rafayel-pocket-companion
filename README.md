@@ -38,7 +38,7 @@ The daily counters reset at browser-local midnight. These are observed completio
 
 | Feature | Behaviour |
 | --- | --- |
-| Companion memory | Stores only predefined dialogue style, general routine preference, aggregate companionship days and earned milestone flags. Can be disabled or cleared in 個人陪伴設定與記憶. |
+| Companion memory | Uses the fixed 傲嬌碎嘴魚 personality and stores the general routine preference, aggregate companionship days and earned milestone flags. Mood check-in and routine choices use buttons rather than dropdowns. Can be disabled or cleared in 個人陪伴設定與記憶. |
 | Affinity / ocean scrapbook | Unfolds original dialogue at 1, 3 and 7 cumulative companionship days. An explicit dialogue interaction, completed task/focus session or acknowledged rest can mark the day once. No streak requirement, penalties, or dependency on productivity. |
 | Time-aware dialogue | Morning, afternoon, evening and late-night greetings use the browser's local time. |
 | Emotional check-in | An optional self-reported feeling changes the companion's response. No inferred or diagnosed emotional state. The choice is held in page memory only. |

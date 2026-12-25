@@ -65,6 +65,12 @@ body[data-p6-motion="on"] #p6portrait.p6-tapped::after { animation: p6-ripple .9
 }
 /* Keep the speech close to the interaction controls, wrapping naturally. */
 main #line { min-height: 0; margin: 12px 0 6px; line-height: 1.45; overflow-wrap: anywhere; }
+/* Direct, keyboard-accessible choices instead of dropdown menus. */
+.p4choices { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.p4choices button { margin: 0; padding: 8px 12px; min-height: 44px; }
+.p4choices button[aria-pressed="true"] { background: #385b83; color: #fff; }
+.p4choices button:focus-visible { outline: 2px solid #385b83; outline-offset: 3px; }
+#p4feelingLabel, #p4routineLabel { margin-bottom: 5px; }
 #p6bar { text-align: center; }
 #p6bar #p6visualMood { font-size: .9rem; margin: 5px 0 8px; color: #2e486d; }
 #p6bar details { text-align: left; margin: 8px auto 0; max-width: 400px; }
