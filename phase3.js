@@ -141,7 +141,7 @@
   }
 
   let previous = null, current = null, syncState = 'unknown';
-  let active = null, elapsed = 0, reminded = false, recovery = false;
+  let active = null, selectedMode = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
   panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><details id="p3yearDetails"><summary>🌊 年度陪伴日誌</summary><p><label>年份 <input id="p3year" type="number" min="2000" max="2099" step="1"></label> <label>月份 <select id="p3month"><option value="0">全年</option><option value="01">1 月</option><option value="02">2 月</option><option value="03">3 月</option><option value="04">4 月</option><option value="05">5 月</option><option value="06">6 月</option><option value="07">7 月</option><option value="08">8 月</option><option value="09">9 月</option><option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option></select></label></p><p id="p3yearSummary"></p><p id="p3journalStatus" role="status"></p><button type="button" id="p3journalRefresh">同步日誌</button><div id="p3journalRows" style="max-height:18rem;overflow:auto;overflow-wrap:anywhere"></div><p><small>陪伴日為小窩有開啟的日期，不是通話時長；只顯示實際紀錄，舊專注無法分辨的部分列為未分類。</small></p></details><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 解鎖後自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
@@ -175,10 +175,11 @@
   }
   function mood() {
     if (recovery) return '陪妳慢慢來 🫧';
-    if (active?.mode === 'rest') return '悠閒漂浮 🫧';
+    const mode = active?.mode || selectedMode;
+    if (mode === 'rest') return '悠閒漂浮 🫧';
     if (reminded) return '關心妳 💜';
-    if (active?.mode === 'study') return '認真陪讀 📖';
-    if (active?.mode === 'work') return '默默守候 🐟';
+    if (mode === 'study') return '認真陪讀 📖';
+    if (mode === 'work') return '默默守候 🐟';
     if (active) return '專心陪伴 🌊';
     if (current?.total && current.completed === current.total) return '得意洋洋 ✨';
     if (current?.completed > 0 || stats.completed > 0 || stats.sessions > 0) return '替妳開心 ✨';
@@ -302,6 +303,7 @@
     const now = Date.now();
     advance(now);
     if (action === 'start') {
+      selectedMode = mode;
       active = { mode, end, last: startedAt };
     } else if (action === 'finish') {
       if (active?.mode === 'rest') rested();
@@ -313,7 +315,9 @@
       }
       journalPersist(true);
       active = null;
+      selectedMode = null;
     } else if (action === 'stop' || action === 'mode') {
+      if (action === 'mode') selectedMode = mode;
       journalPersist(true);
       active = null;
     }
