@@ -9,7 +9,7 @@ function setup() {
   const handlers={}, files=new Map(), deleted=[], installed=[], calls=[];
   let offline=false, cacheBroken=false;
   const cache={addAll:async reqs=>{for(const req of reqs){installed.push(req);files.set(req.url,new Response('cached:'+req.url));}},put:async(url,response)=>files.set(url,response),match:async url=>files.get(url)};
-  const caches={open:async()=>{if(cacheBroken)throw Error('blocked');return cache;},keys:async()=>['other-project','rafayel-pocket-companion-shell-v5','rafayel-pocket-companion-shell-v6-1','rafayel-pocket-companion-shell-v6-2','rafayel-pocket-companion-shell-v6-3'],delete:async key=>deleted.push(key)};
+  const caches={open:async()=>{if(cacheBroken)throw Error('blocked');return cache;},keys:async()=>['other-project','rafayel-pocket-companion-shell-v5','rafayel-pocket-companion-shell-v6-1','rafayel-pocket-companion-shell-v6-2','rafayel-pocket-companion-shell-v6-3','rafayel-pocket-companion-shell-v6-4'],delete:async key=>deleted.push(key)};
   const self={registration:{scope:BASE},addEventListener:(type,cb)=>handlers[type]=cb,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   vm.runInNewContext(source,{self,caches,URL,Request,fetch:async(req,options)=>{
     calls.push({url:req.url,options});if(offline)throw Error('offline');return new Response('fresh:'+req.url);
@@ -23,7 +23,7 @@ test('PWA install caches approved public shell only and deletes own obsolete cac
  assert.equal(app.installed.length,10);
  assert(app.installed.every(req=>req.url.startsWith(BASE)&&req.credentials==='omit'));
  assert(app.installed.some(req=>req.url.endsWith('/icons/companion-512.png')));
- assert.deepEqual(app.deleted,['rafayel-pocket-companion-shell-v5','rafayel-pocket-companion-shell-v6-1','rafayel-pocket-companion-shell-v6-2','rafayel-pocket-companion-shell-v6-3']);
+ assert.deepEqual(app.deleted,['rafayel-pocket-companion-shell-v5','rafayel-pocket-companion-shell-v6-1','rafayel-pocket-companion-shell-v6-2','rafayel-pocket-companion-shell-v6-3','rafayel-pocket-companion-shell-v6-4']);
 });
 test('PWA bypasses Notion Worker, key-bearing requests, mutations, other repos and arbitrary query data',()=>{
  const app=setup();

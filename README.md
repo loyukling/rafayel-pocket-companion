@@ -49,13 +49,13 @@ No additional paid APIs or server changes are needed. The affinity record is a l
 
 ### Phase 6 — 互動視覺陪伴
 
-- Tap the existing portrait (or press Enter/Space on it) to trigger the original text dialogue. A subtle float and tap animation respects system reduced-motion settings and can be switched off.
+- Tap the portrait (or press Enter/Space) or use the interaction buttons for varied, context-aware Traditional Chinese dialogue. Visual effects automatically follow mood and time; system reduced-motion settings always override animation.
 - The portrait glow reflects the Phase 3 companion mood (including focus, rest, and recovery). A subtle morning/day/evening/night tint follows browser-local time without replacing either original image.
 - **迷你陪伴** shows just the portrait and focus controls in a compact layout. Return to the full interface at any time; the timer and Notion synchronization continue. The existing lock remains available through the mini toolbar. Mini mode is a page layout, not an always-on-top OS overlay or a privacy lock.
-- Optional idle dialogue appears once after 10 minutes without pointer/keyboard interaction while the page is visible and no focus/rest timer is running. It is text-only; hidden pages and timer sessions do not trigger it.
+- Automatic text dialogue appears after 10 idle minutes, with subsequent greetings spaced 15 minutes apart while the page is visible and no focus/rest timer is running. No missed greetings are replayed. A soft, clipped halo pulse accompanies automatic and button-triggered dialogue when motion is allowed; portrait taps retain their ripple. The optional on-device model selects an appropriate authored response by an English descriptor; if unavailable, slow, or invalid, the app uses a varied local text bank. No audio, private task text, tokens, or stored conversation history.
 - **安裝 App** uses the browser's install prompt when available, otherwise displays device-specific instructions. The manifest includes 192/512 px icons derived from the existing supplied portrait without modifying the original. Installation and standalone-window behaviour depend on browser/platform support.
 - A scope-limited service worker caches only the public static shell. Requests are network-first; offline fallback applies to static files only. Notion Worker/API requests, authorization-bearing requests, user content, other repositories, and arbitrary query parameters are not cached. Offline Notion synchronization still requires connectivity.
-- The only new preferences stored in `rafayel-phase6-visual-v1` are the animation and idle-dialogue booleans. Mini mode resets on reload.
+- No visual mode preferences are stored; the previous `rafayel-phase6-visual-v1` record is removed. Mini mode resets on reload.
 
 ### Regression tests
 

@@ -40,6 +40,7 @@ body[data-p6-period] main { position: relative; z-index: 1; }
 body[data-p6-motion="on"] #p6portrait { animation: p6-float 4.6s ease-in-out infinite; }
 body[data-p6-motion="on"] #p6portrait::after { animation: p6-halo 4.6s ease-in-out infinite; border-width: 2px; }
 body[data-p6-motion="on"] #p6portrait::before { animation: p6-bubbles 4.6s ease-in-out infinite; }
+body[data-p6-motion="on"] #p6portrait.p6-speaking::after { animation: p6-say-glow 1.6s ease-in-out both; }
 body[data-p6-motion="on"] #p6portrait.p6-tapped { animation: p6-tap .95s ease-in-out both; }
 body[data-p6-motion="on"] #p6portrait.p6-tapped::after { animation: p6-ripple .9s ease-out both; }
 @keyframes p6-float {
@@ -59,6 +60,10 @@ body[data-p6-motion="on"] #p6portrait.p6-tapped::after { animation: p6-ripple .9
   25% { transform: translateY(3px) scale(.94); }
   62% { transform: translateY(calc(var(--p6-lift) * .75)) scale(1.055); }
 }
+@keyframes p6-say-glow {
+  0%,100% { opacity: .48; }
+  50% { opacity: .98; }
+}
 @keyframes p6-ripple {
   0% { opacity: .95; transform: scale(.94); border-width: 3px; }
   100% { opacity: 0; transform: scale(1); border-width: 1px; }
@@ -74,8 +79,7 @@ main #line { min-height: 0; margin: 12px 0 6px; line-height: 1.45; overflow-wrap
 #p4aiEnable[hidden] { display: none !important; }
 #p6bar { text-align: center; }
 #p6bar #p6visualMood { font-size: .9rem; margin: 5px 0 8px; color: #2e486d; }
-#p6bar details { text-align: left; margin: 8px auto 0; max-width: 400px; }
-#p6bar details label { display: inline-block; margin: 7px 8px 0 0; }
+#p6bar #p6settingsStatus { font-size: .83rem; margin: 6px 0 0; color: #2e486d; }
 #p6bar #p6installStatus { font-size: .85rem; }
 #p6miniLock[hidden], #p6install[hidden], #p6installStatus[hidden] { display: none !important; }
 body[data-p6-mini="on"] main { max-width: 448px; padding: 12px; }
@@ -85,7 +89,7 @@ body[data-p6-mini="on"] main > section { margin: 8px 0; padding: 14px; }
 body[data-p6-mini="on"] #p6portrait { width: min(100%, 220px); --p6-lift: -9px; }
 body[data-p6-mini="on"] #clock { font-size: 38px; margin: 8px 0; }
 body[data-p6-mini="on"] #line { margin: 9px 0 6px; }
-body[data-p6-mini="on"] #p6bar details, body[data-p6-mini="on"] #p6install { display: none; }
+body[data-p6-mini="on"] #p6settingsStatus, body[data-p6-mini="on"] #p6install { display: none; }
 @media (prefers-reduced-motion: reduce) {
   #p6portrait, #p6portrait.p6-tapped, #p6portrait::before, #p6portrait::after { animation: none !important; transform: none !important; }
   #p6portrait::before { opacity: 0 !important; }

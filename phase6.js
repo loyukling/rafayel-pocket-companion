@@ -2,17 +2,13 @@
 (() => {
   'use strict';
   const id = name => document.getElementById(name);
-  const KEY = 'rafayel-phase6-visual-v1';
   const IDLE_MS = 10 * 60 * 1000;
+  const FOLLOWUP_MS = 15 * 60 * 1000;
   const moodLabels = { idle:'悠閒陪伴 🐟', focus:'專心陪伴 🌊', rest:'陪妳休息 🫧', recovery:'陪妳慢慢來 🫧', concern:'關心妳 💜', happy:'替妳開心 ✨', proud:'得意洋洋 ✨' };
-  let prefs = { motion:true, idle:true };
-  let storageOK = true;
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (typeof saved?.motion === 'boolean') prefs.motion = saved.motion;
-    if (typeof saved?.idle === 'boolean') prefs.idle = saved.idle;
-  } catch { storageOK = false; }
-  let mini = false, activeFocus = false, lastActivity = Date.now(), idleShown = false, idleIndex = 0, installPrompt = null;
+  // Legacy visual toggles are no longer used; no interaction settings are stored.
+  try { localStorage.removeItem('rafayel-phase6-visual-v1'); } catch {}
+  let mini = false, activeFocus = false, nextIdleAt = Date.now()+IDLE_MS, installPrompt = null;
+  let dialogueController = null, dialogueTimer = null;
   const portrait = id('p6portrait');
   id('portrait').closest('section').dataset.p6Panel = 'pet';
   id('clock').closest('section').dataset.p6Panel = 'focus';
@@ -20,6 +16,7 @@
   function text(name,value) { const el=id(name); if (el.textContent !== value) el.textContent=value; }
   function setMood(mood) {
     const visual = Object.hasOwn(moodLabels,mood) ? mood : 'idle';
+    if (portrait.dataset.mood && portrait.dataset.mood !== visual) cancelDialogue();
     portrait.dataset.mood = visual;
     text('p6visualMood', '海洋心情 · '+moodLabels[visual]);
   }
@@ -27,18 +24,43 @@
     const h = new Date().getHours();
     document.body.dataset.p6Period = h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'day' : h >= 18 && h < 23 ? 'evening' : 'night';
   }
-  function activity() { lastActivity=Date.now(); idleShown=false; }
-  function settings() {
-    id('p6motion').checked=prefs.motion;
-    id('p6idle').checked=prefs.idle;
-    document.body.dataset.p6Motion=prefs.motion && !reduced?.matches ? 'on' : 'off';
-    if (!prefs.motion || reduced?.matches) portrait.classList.remove('p6-tapped');
-    if (reduced?.matches) text('p6settingsStatus','裝置已設定減少動態效果，目前不播放動畫。');
-    else text('p6settingsStatus',(prefs.motion?'動態效果已開啟：浮動、光暈與觸碰波紋。':'動態效果已關閉：靜態肖像。')+(storageOK?'':' 偏好僅暫存於此頁，無法保存到瀏覽器。'));
+  function cancelDialogue() {
+    if (dialogueTimer !== null) { clearTimeout(dialogueTimer); dialogueTimer = null; }
+    if (dialogueController) { dialogueController.abort(); dialogueController = null; }
   }
-  function save() {
-    try { localStorage.setItem(KEY,JSON.stringify(prefs)); storageOK=true; } catch { storageOK=false; }
-    settings();
+  function activity() { nextIdleAt=Date.now()+IDLE_MS; cancelDialogue(); portrait.classList.remove('p6-speaking'); }
+  function settings() {
+    document.body.dataset.p6Motion= !reduced?.matches ? 'on' : 'off';
+    if (reduced?.matches) portrait.classList.remove('p6-tapped','p6-speaking');
+    text('p6settingsStatus',reduced?.matches ? '依裝置設定減少動態效果 · 自動文字陪伴' : '自動動態效果 · 偶爾文字問候');
+  }
+  function speak(kind) {
+    cancelDialogue();
+    const controller = new AbortController();
+    dialogueController = controller;
+    const baseline = id('line').textContent;
+    const detail = {kind,signal:controller.signal,reply(value) {
+      if (controller.signal.aborted || dialogueController !== controller || document.hidden ||
+          (kind === 'idle' && activeFocus) || id('line').textContent !== baseline || typeof value !== 'string') return false;
+      text('line',value);
+      if (document.body.dataset.p6Motion === 'on' && !portrait.classList.contains('p6-tapped')) {
+        portrait.classList.remove('p6-speaking');
+        void portrait.offsetWidth;
+        portrait.classList.add('p6-speaking');
+      }
+      cancelDialogue();
+      return true;
+    }};
+    window.dispatchEvent(new CustomEvent('rafayel:companion-dialogue',{detail}));
+    if (controller.signal.aborted) return;
+    // A ready model may take a moment. A bounded wait delivers the local fallback
+    // rather than leaving a tap unanswered or writing a stale response.
+    if (detail.pending && typeof detail.fallback === 'function') {
+      dialogueTimer=setTimeout(()=>{ if (!controller.signal.aborted) detail.fallback(); if (dialogueController===controller) cancelDialogue(); },1200);
+    } else if (!detail.fallback) {
+      // Backward-compatible text-only fallback if a previous shell script is cached.
+      say(kind==='tap'?'idle':kind); cancelDialogue();
+    }
   }
   function refreshMiniLock() {
     const lock=id('lockNotion');
@@ -54,21 +76,22 @@
   }
   id('p6mini').onclick=()=>{ activity(); setMini(!mini); };
   id('p6miniLock').onclick=()=>{ const lock=id('lockNotion'); if(lock && !lock.disabled) lock.click(); refreshMiniLock(); };
-  id('p6motion').onchange=()=>{ prefs.motion=id('p6motion').checked; save(); };
-  id('p6idle').onchange=()=>{ prefs.idle=id('p6idle').checked; activity(); save(); };
+  for (const [name,kind] of [['p6poke','tap'],['p6comfort','comfort'],['p6rest','rest']]) {
+    const button=id(name); if (button) button.onclick=()=>{ activity(); speak(kind); };
+  }
   reduced?.addEventListener?.('change',settings);
   portrait.onclick=()=>{
     activity();
-    // Reuse the existing Traditional Chinese text dialogue.
+    // The portrait responds immediately with the tap effect, independent of AI availability.
     if (document.body.dataset.p6Motion==='on') {
       portrait.classList.remove('p6-tapped');
       // Read layout to restart the short animation on another tap.
       void portrait.offsetWidth;
       portrait.classList.add('p6-tapped');
     }
-    say(id('p4recovery')?.checked?'comfort':'idle');
+    speak(id('p4recovery')?.checked?'comfort':'tap');
   };
-  portrait.addEventListener('animationend',event=>{ if(event.animationName==='p6-tap') portrait.classList.remove('p6-tapped'); });
+  portrait.addEventListener('animationend',event=>{ if(event.animationName==='p6-tap') portrait.classList.remove('p6-tapped'); if(event.animationName==='p6-say-glow') portrait.classList.remove('p6-speaking'); });
   window.addEventListener('rafayel:visual-mood',e=>setMood(e.detail?.mood));
   window.addEventListener('rafayel:focus',e=>{
     if(e.detail?.action==='start') activeFocus=true;
@@ -78,16 +101,17 @@
   // The lock is the existing authentication control, not a second session.
   window.addEventListener('rafayel:locked',()=>{ activity(); refreshMiniLock(); });
   window.addEventListener('rafayel:tasks',refreshMiniLock);
+  window.addEventListener('rafayel:celebration',activity);
+  window.addEventListener('pagehide',cancelDialogue);
   document.addEventListener('pointerdown',activity,{passive:true});
   document.addEventListener('keydown',activity);
   document.addEventListener('visibilitychange',()=>{ activity(); if(!document.hidden) setPeriod(); });
-  const idleLines = ['保鏢小姐，記得喝點水。不急，照自己的步調就好。','今天的海風很舒服。想休息一下就休息吧。','不用一直忙碌啦，給自己留一點空間。'];
   function tick() {
     setPeriod(); refreshMiniLock();
-    if (!prefs.idle || document.hidden || activeFocus || idleShown || Date.now()-lastActivity<IDLE_MS) return;
-    // One quiet text-only greeting per idle period, never while a timer is active.
-    text('line',idleLines[idleIndex++ % idleLines.length]);
-    idleShown=true;
+    if (document.hidden || activeFocus || Date.now()<nextIdleAt) return;
+    // No backlog: one quiet text greeting, then a cooldown. Never during focus.
+    nextIdleAt=Date.now()+FOLLOWUP_MS;
+    speak('idle');
   }
 
   function installStatus(value) { text('p6installStatus',value); id('p6installStatus').hidden=!value; }

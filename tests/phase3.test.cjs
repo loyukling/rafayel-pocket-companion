@@ -217,10 +217,13 @@ test('Phase 6 browser mini mode, interactive portrait, accessible preferences an
   assert.equal(await page.evaluate(k=>sessionStorage.getItem(k),key),null);
   await page.locator('#p6mini').click();
   assert.equal(await page.locator('#unlock').isVisible(),true);
-  await page.getByText('視覺陪伴設定',{exact:true}).click();
-  await page.locator('#p6motion').uncheck();
+  assert.equal(await page.locator('#p6motion').count(),0);
+  assert.equal(await page.locator('#p6idle').count(),0);
+  await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'off');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'on');
   await page.reload();
-  assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'off');
+  assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'on');
 });
 main().catch(error => { console.error(error); process.exitCode = 1; });

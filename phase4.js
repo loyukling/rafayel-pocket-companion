@@ -105,7 +105,7 @@
   };
   let availability = model?.availability && model?.create ? 'checking' : 'unavailable';
   let request = null, requestKey = '', attempted = false, suggestion = '', modelFailed = false;
-  let download = null, progress = '';
+  let download = null, progress = '', dialogueBusy = null;
   function cancelRequest() {
     if (request) { request.abort(); request = null; }
   }
@@ -114,7 +114,7 @@
     button.hidden = !download && availability !== 'downloadable' && availability !== 'downloading';
     setText('p4aiEnable', download ? '取消啟用裝置 AI' : '啟用裝置 AI（可能需要下載模型）');
     const text = download ? '裝置 AI 準備中' + progress + '；仍可自動陪伴。' :
-      availability === 'available' ? (modelFailed ? '裝置 AI 暫時無法判斷，已使用本機規則。' : '裝置 AI 可用：情境不明確時在本機判斷。') :
+      availability === 'available' ? (modelFailed ? '裝置 AI 暫時無法判斷，已使用本機規則。' : '裝置 AI 可用：情境不明確時在本機判斷，並選擇合適的文字回應。') :
       availability === 'checking' ? '正在確認裝置 AI；先使用本機規則。' :
       ['downloadable','downloading'].includes(availability) ? '本機規則已啟用；如需裝置 AI，可選擇下載模型。' :
       '此裝置不支援或尚未提供裝置 AI；使用本機規則自動陪伴。';
@@ -168,7 +168,7 @@
     id('p4routine').dataset.mode = adaptiveMode;
     setText('p4routineReason', key && suggestion ? '依裝置 AI 判斷（僅限本機情境）' : context.reason);
     paintModelStatus();
-    if (key && !document.hidden && availability === 'available' && !attempted) {
+    if (key && !document.hidden && availability === 'available' && !attempted && !dialogueBusy) {
       attempted = true;
       void classify(context);
     }
@@ -196,6 +196,102 @@
       void checkModel();
     }
   };
+  // Original Traditional Chinese messages in a fixed, privacy-conscious personality.
+  // The English tags let the optional on-device model select a response without
+  // requiring Chinese-generation support or exposing any private user input.
+  const visualLines = {
+    tap: [
+      ['playful greeting','怎麼，又戳我啦？好吧，給妳一點海風當獎勵。'],
+      ['gentle presence','保鏢小姐，忙妳的就好。想聊兩句再來找我。'],
+      ['sea imagery','剛剛好像有一朵浪花在招手。分妳一半好心情。'],
+      ['light teasing','哼，今天也記得給自己留點時間，可別連休息都排成任務。'],
+      ['warm check-in','嘿，停一下看看窗外吧。世界不只剩下待辦清單。']
+    ],
+    idle: [
+      ['quiet hydration','保鏢小姐，記得喝點水。不急，照自己的步調就好。'],
+      ['sea imagery','今天的海風很舒服。先把肩膀放鬆一下吧。'],
+      ['warm companionship','這裡安安靜靜的，正好適合留點時間給自己。'],
+      ['playful encouragement','哼，忙碌也有休息時間的名額，記得替自己留一個。'],
+      ['brief encouragement','不用每一刻都很有效率。平凡的一刻也值得好好過。'],
+      ['light teasing','保鏢小姐，眼睛離開螢幕一下吧。海風又不會跑掉。']
+    ],
+    study: [
+      ['gentle learning','保鏢小姐，先讀懂眼前一小段，其他的慢慢來。'],
+      ['playful study','哼，書本不會跑掉的。想清楚再往下讀，才是妳的本事。'],
+      ['quiet encouragement','遇到難題就停一下，換個角度想。一步一步也算進步。'],
+      ['restful learning','讀書讀累了就眨眨眼。今天學到一點新東西就很棒啦。']
+    ],
+    work: [
+      ['single task','先處理眼前那一件就好，別讓整張清單擠進腦袋。'],
+      ['playful work','保鏢小姐，工作歸工作，喝水可不准忘記。'],
+      ['gentle presence','照妳自己的節奏做，不需要把每件事都一次做到完美。'],
+      ['warm encouragement','有一點進展也值得肯定。做完一小步，再想下一步。']
+    ],
+    rest: [
+      ['soothing sea','把那些待辦清單先放一邊吧。想像一下海浪慢慢退去。'],
+      ['playful rest','哼，休息也算正經事。今天不用再給自己加任務。'],
+      ['quiet rest','伸伸肩膀，喝口水。什麼都不用急著決定。'],
+      ['gentle evening','今晚的海風應該很涼。先留點時間，好好照顧自己。'],
+      ['warm freedom','想安靜就安靜一下吧，休息不用找藉口。']
+    ],
+    comfort: [
+      ['warm comfort','保鏢小姐，累了就先靠在椅背上，慢慢呼吸。不必強撐。'],
+      ['gentle reassurance','今天做不到的事，可以留給明天。妳不需要證明自己才值得休息。'],
+      ['playful comfort','哼，又把責任全攬到自己身上了？先放鬆肩膀，好嗎？'],
+      ['calm companionship','我可以陪妳說兩句。也可以先去找信任的人聊聊，不用自己扛。'],
+      ['sea imagery','把煩心事想成一朵浪花，先讓它飄過去。今天照顧好自己就好。']
+    ],
+    celebrate: [
+      ['warm progress','又往前走了一小步，值得給自己一朵浪花。'],
+      ['playful pride','哼哼，看吧，慢慢來也能有進展。不愧是保鏢小姐。'],
+      ['balanced encouragement','有進度很棒，沒進度也不代表妳不努力。記得照顧自己。'],
+      ['quiet congratulations','給自己一點肯定吧。做完了就安心歇一會兒。']
+    ]
+  };
+  let recentVisual = [], visualCursor = 0;
+  function visualCategory(kind) {
+    if (kind === 'comfort' || recovery || ['tired','stressed'].includes(feeling)) return 'comfort';
+    if (kind === 'rest') return 'rest';
+    const mood = id('p3mood').dataset.visualMood;
+    if (['happy','proud'].includes(mood) && adaptiveMode !== 'rest') return 'celebrate';
+    if (adaptiveMode !== 'balanced') return adaptiveMode;
+    return kind === 'tap' ? 'tap' : 'idle';
+  }
+  window.addEventListener('rafayel:companion-dialogue', event => {
+    const detail = event.detail;
+    if (!detail || !['tap','idle','comfort','rest'].includes(detail.kind) || typeof detail.reply !== 'function' || !detail.signal || detail.signal.aborted) return;
+    const category = visualCategory(detail.kind);
+    let options = visualLines[category].map(([tag,line],i)=>({tag,line,id:String(i)})).filter(x=>!recentVisual.includes(x.line));
+    if (!options.length) options = visualLines[category].map(([tag,line],i)=>({tag,line,id:String(i)}));
+    const fallback = options[visualCursor++ % options.length];
+    const deliver = option => {
+      if (detail.signal.aborted) return;
+      if (detail.reply(option.line)) { recentVisual.push(option.line); recentVisual = recentVisual.slice(-3); }
+    };
+    detail.fallback = () => deliver(fallback);
+    if (availability !== 'available' || request || download || dialogueBusy || document.hidden) { detail.fallback(); return; }
+    // No user-entered text, raw mood, task titles, IDs, or tokens are sent to the model.
+    // The model only chooses a safe authored line by its English descriptor.
+    detail.pending = true;
+    const signal = detail.signal;
+    dialogueBusy = signal;
+    void (async () => {
+      let session;
+      try {
+        session = await model.create({...modelOptions,signal});
+        if (signal.aborted) return;
+        const result = await session.prompt(
+          'Choose one original companion text option for a '+detail.kind+' interaction. The permitted options are '+
+          options.map(x=>x.id+': '+x.tag).join('; ')+'. Choose a natural, gentle, non-pressuring response. Output only a JSON string with its ID.',
+          {responseConstraint:{type:'string',enum:options.map(x=>x.id)},signal});
+        if (signal.aborted) return;
+        const choice = options.find(x=>x.id===JSON.parse(result));
+        if (!choice) throw Error('Invalid response');
+        deliver(choice);
+      } catch { if (!signal.aborted) detail.fallback(); }
+      finally { try { session?.destroy(); } catch {} if (dialogueBusy === signal) dialogueBusy = null; }
+    })();
+  });
   function timeGreeting() {
     const hour = new Date().getHours();
     if (hour >= 5 && hour < 12) return '早安，保鏢小姐。先吃點早餐，再慢慢開始今天。';
@@ -310,7 +406,7 @@
   window.addEventListener('rafayel:sync-failed', () => { taskState = 'unknown'; render(); });
   window.addEventListener('rafayel:rested', () => { afterFocus = false; if (focusIntent === 'rest') focusIntent = ''; rememberVisit('rest'); render(); });
   window.addEventListener('rafayel:locked', () => {
-    feeling = ''; taskState = 'unknown';
+    feeling = ''; taskState = 'unknown'; recentVisual = []; visualCursor = 0;
     cancelRequest(); requestKey = ''; suggestion = ''; attempted = false;
     if (recovery) setRecovery(false); else render();
   });
