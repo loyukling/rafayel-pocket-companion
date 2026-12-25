@@ -108,6 +108,7 @@
     <p id="p4dialogue" aria-live="polite"></p>
     <div id="p4dotChat">
       <button type="button" id="p4dotSend">💬 找傲嬌碎嘴魚聊天</button>
+       <a id="p4phone" href="shortcuts://run-shortcut?name=Call%20%E5%82%B2%E5%AC%8C%E7%A2%8E%E5%98%B4%E9%AD%9A" hidden>📞 打給傲嬌碎嘴魚</a>
       <p id="p4dotStatus" role="status"></p>
     </div>
     <h3>復原模式</h3>
@@ -381,9 +382,13 @@
     };
     return routine[adaptiveMode][variant];
   }
+  let previousGreeting = '';
   function render() {
     updateRoutine();
-    setText('p4greeting', timeGreeting());
+    const greeting=timeGreeting();
+    if(!previousGreeting || id('line').textContent===previousGreeting) setText('line',greeting);
+    previousGreeting=greeting;
+    setText('p4greeting',greeting);
     setText('p4dialogue', respond());
     setText('p4recoveryStatus', recovery ? '復原模式已開啟：不催促完成任務。保留原本的專注計時、Notion 同步與統計。若需要，請自行暫停計時。' :
       '想休息時，可以隨時開啟。');
@@ -494,6 +499,8 @@
   setInterval(() => { if (!document.hidden) render(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
   window.addEventListener('pagehide', () => { clearDotStatus(); cancelRequest(); if (download) download.abort(); attempted = false; });
+  const nav=window.navigator;
+  id('p4phone').hidden=!(nav && (/iPhone|iPad|iPod/i.test(nav.userAgent||'') || (nav.platform==='MacIntel' && nav.maxTouchPoints>1)));
   settings(); render(); void checkModel();
 })();
 

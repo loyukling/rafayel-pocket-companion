@@ -36,13 +36,22 @@ async function main() {
       page.on('pageerror', e => errors.push(e.message));
       let tasks = [{ id: 'a', name: 'PRIVATE_TASK_A', checked: false }, { id: 'b', name: 'PRIVATE_TASK_B', checked: true }];
       let status = 200, patches = 0, requests = 0;
-      await page.route(endpoint, async route => {
+      let book={days:0,lastDay:'',badges:0,epoch:0};const journal=new Map();
+      await page.route(endpoint.replace('/tasks','/**'), async route => {
         const request = route.request();
         const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type', 'Access-Control-Allow-Methods': 'GET,PATCH,OPTIONS' };
         if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
         requests++;
         assert.equal(request.headers().authorization, 'Bearer ' + fakeKey);
         if (status !== 200) return route.fulfill({ status, headers, json: { success: false, error: 'mock error' } });
+        if(request.url().includes('/memory')){
+          if(request.method()==='PATCH'){const x=request.postDataJSON();if(x.epoch!==book.epoch)return route.fulfill({status:409,headers,json:{success:false}});if(x.action==='reset')book={days:0,lastDay:'',badges:0,epoch:book.epoch+1};else{book.days=1;book.lastDay='2026-12-25';book.badges|=x.badge;}}
+          return route.fulfill({headers,json:{success:true,scrapbook:book}});
+        }
+        if(request.url().includes('/journal')){
+          if(request.method()==='PATCH'){const row=request.postDataJSON();journal.set(row.date+'|'+row.key,row);return route.fulfill({headers,json:{success:true,entry:row}});}
+          return route.fulfill({headers,json:{success:true,entries:[...journal.values()]}});
+        }
         if (request.method() === 'PATCH') {
           patches++;
           const { id, checked } = request.postDataJSON();
@@ -83,14 +92,14 @@ async function main() {
 test('context dialogue, initial snapshot and repeated refresh preserve session', async ({ page, has, stats, login, reload, refresh }) => {
   assert.equal(await page.locator('#portrait').getAttribute('src'), './rafayel-portrait.webp');
   await login();
-  await has('#p3dialogue', '已經完成 1 項');
-  await has('#p3summary', 'Notion 進度 1/2');
+  await has('#p3dialogue', '1 項');
+  await has('#notionState', '已完成 1 / 2');
   await reload(); await reload(); await refresh();
   assert.equal(await page.evaluate(k => sessionStorage.getItem(k), key), fakeKey);
   assert.equal(await page.locator('#unlock').isHidden(), true);
   assert.equal(await page.locator('#liveTasks input').count(), 2);
   assert.equal((await stats())?.completed || 0, 0);
-  await has('#p3dialogue', '已經完成 1 項');
+  await has('#p3dialogue', '1 項');
 });
 test('confirmed PATCH and automatic refresh celebrate only observed transitions', async ({ page, has, stats, login, reload, refresh, setTasks, patches }) => {
   await login();
@@ -103,24 +112,24 @@ test('confirmed PATCH and automatic refresh celebrate only observed transitions'
   assert.equal((await stats()).completed, 1);
   setTasks([{ id: 'a', name: 'PRIVATE_TASK_A', checked: true }, { id: 'b', name: 'PRIVATE_TASK_B', checked: false }, { id: 'c', name: 'new checked', checked: true }]);
   await page.clock.fastForward(15000);
-  await has('#p3summary', 'Notion 進度 2/3');
+  await has('#notionState', '已完成 2 / 3');
   assert.equal((await stats()).completed, 1);
   setTasks([{ id: 'a', name: 'PRIVATE_TASK_A', checked: true }, { id: 'b', name: 'PRIVATE_TASK_B', checked: true }, { id: 'c', name: 'new checked', checked: true }]);
   await page.clock.fastForward(15000);
-  await has('#p3summary', 'Notion 進度 3/3');
+  await has('#notionState', '已完成 3 / 3');
   assert.equal((await stats()).completed, 2);
 });
 test('failed sync is marked stale, 401/403 and manual lock clear session and Notion context', async ({ page, has, login, refresh, setStatus }) => {
   await login();
   setStatus(500); await refresh();
-  await has('#p3summary', 'Notion 暫未更新');
+  await has('#notionState', '同步失敗');
   assert.equal(await page.locator('#liveTasks input').count(), 0);
   assert.equal(await page.evaluate(k => sessionStorage.getItem(k), key), fakeKey);
-  setStatus(200); await refresh(); await has('#p3summary', 'Notion 進度 1/2');
+  setStatus(200); await refresh(); await has('#notionState', '已完成 1 / 2');
   setStatus(401); await refresh(); await has('#notionState', '驗證失敗');
   assert.equal(await page.evaluate(k => sessionStorage.getItem(k), key), null);
   assert.equal(await page.locator('#unlock').isVisible(), true);
-  assert(!((await page.locator('#p3summary').textContent()).includes('Notion 進度')));
+  assert(!((await page.locator('#notionState').textContent()).includes('已完成')));
   setStatus(200); await login();
   setStatus(403); await refresh(); await has('#notionState', '驗證失敗');
   assert.equal(await page.evaluate(k => sessionStorage.getItem(k), key), null);
@@ -132,7 +141,7 @@ test('failed sync is marked stale, 401/403 and manual lock clear session and Not
 test('25-minute focus reminder and daily summaries; rest timer not counted', async ({ page, has, stats }) => {
   await page.getByRole('button', { name: '讀書模式' }).click();
   await page.getByRole('button', { name: '開始', exact: true }).click();
-  await has('#p3mood', '專心陪伴');
+  await has('#p3mood', '認真陪讀');
   await page.clock.fastForward(10 * 60 * 1000);
   await page.getByRole('button', { name: '暫停', exact: true }).click();
   const before = (await stats()).focus;
@@ -142,7 +151,7 @@ test('25-minute focus reminder and daily summaries; rest timer not counted', asy
   await page.clock.fastForward(15 * 60 * 1000 + 1000);
   await has('#p3mood', '關心妳');
   await has('#p3dialogue', '25 分鐘');
-  await has('#p3summary', '完成專注時段：1');
+  await has('#stats', '已完成專注時段：1');
   assert((await stats()).focus >= 1500 && (await stats()).focus < 1502);
   await page.getByRole('button', { name: '休息模式' }).click();
   await page.getByRole('button', { name: '開始', exact: true }).click();
@@ -150,38 +159,20 @@ test('25-minute focus reminder and daily summaries; rest timer not counted', asy
   await page.clock.fastForward(5 * 60 * 1000 + 1000);
   assert.equal((await stats()).focus, focused);
   assert.equal((await stats()).sessions, 1);
-  await has('#p3dialogue', '休息好了');
-  await has('#p3mood', '替妳開心');
+  await has('#stats', '休息時段：1');
+
 });
-test('local task completion, privacy, clear and midnight rollover', async ({ page, has, stats, login }) => {
-  await login();
-  await page.locator('#task').fill('PRIVATE_LOCAL_TASK');
-  await page.locator('#taskform button').click();
-  await page.locator('#tasks input').check();
-  await has('#p3dialogue', '又完成 1 項');
-  const saved = await stats();
-  assert.deepEqual(Object.keys(saved).sort(), ['completed','date','focus','sessions']);
-  assert.equal(saved.completed, 1);
-  assert(!JSON.stringify(saved).includes('PRIVATE'));
-  const local = await page.evaluate(() => JSON.stringify(localStorage));
-  assert(!local.includes(fakeKey));
-  assert(!local.includes('PRIVATE_TASK_A'));
-  await page.locator('#p3clear').click();
-  assert.equal((await stats()).completed, 0);
-  await page.locator('#tasks input').uncheck();
-  await page.locator('#tasks input').check();
-  assert.equal((await stats()).completed, 1);
-  await page.clock.fastForward(24 * 60 * 60 * 1000);
-  await has('#p3summary', '完成次數：0');
-  assert.equal((await stats()).date, '2026-12-26');
-  await page.locator('#p3rest').click();
-  await has('#p3dialogue', '休息好了');
+test('Notion task privacy and midnight rollover', async ({page,has,stats,login})=>{
+  await login();await page.locator('#liveTasks input').first().check();await has('#notionState','已完成 2 / 2');
+  assert.equal((await stats()).completed,1);
+  const local=await page.evaluate(()=>JSON.stringify(localStorage));
+  assert(!local.includes(fakeKey));assert(!local.includes('PRIVATE_TASK_A'));
+  await page.clock.fastForward(24*60*60*1000);
+  assert.equal((await stats()).date,'2026-12-26');assert.equal((await stats()).completed,0);
 });
 test('Phase 4 browser: private check-in, recovery, preference persistence and memory controls', async ({ page, has, login, reload }) => {
   await login();
-  await page.locator('#p4feeling-tired').click();
-  assert.equal(await page.locator('#p4feeling-tired').getAttribute('aria-pressed'),'true');
-  await has('#p4dialogue', '不用逞強');
+  assert.equal(await page.locator('#p4feeling-tired').count(),0);
   assert.equal(await page.locator('#p4recovery').isChecked(), false);
   await page.locator('#p4recovery').check();
   await has('#p3mood', '陪妳慢慢來');
@@ -195,11 +186,12 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   assert.equal(await page.locator('#p4routine-study').count(),0);
   assert.equal(await page.locator('#p4routine').getAttribute('data-mode'),'rest');
   assert.equal(await page.locator('#p4talk').count(),0);
-  assert.equal(await page.locator('#p4dotDraft').count(),1);
+  assert.equal(await page.locator('#p4dotDraft').count(),0);
   await page.locator('#p3rest').click();
   await has('#p4affinity', '1 天');
+  await has('#p4sharedStatus','已同步');
   await reload();
-  assert.equal(await page.locator('#p4feeling-none').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#p4feeling-none').count(),0);
   assert.equal(await page.locator('#p4recovery').isChecked(), false);
   assert.equal(await page.locator('#p4style').innerText(),'傲嬌碎嘴魚');
   assert.equal(await page.locator('#p4routine-study').count(),0);
@@ -230,4 +222,19 @@ test('Phase 6 browser mini mode, interactive portrait, accessible preferences an
   await page.reload();
   assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'on');
 });
+test('calendar navigation and mobile date details, iPad and desktop layout',async({page,has})=>{
+  for(const [width,height] of [[320,740],[390,844],[768,1024],[1440,900]]){
+    await page.setViewportSize({width,height});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow at '+width);
+    await page.locator('#p3calendar button').first().click();
+    await has('#p3dayDetail','1 日');
+    await page.locator('#p3prev').click();
+    await has('#p3yearSummary','11 月');
+    await page.locator('#p3today').click();
+    await has('#p3yearSummary','12 月');
+  }
+  await page.locator('#p3annualDetails summary').click();
+  assert(await page.locator('#p3annual').isVisible());
+});
 main().catch(error => { console.error(error); process.exitCode = 1; });
+
