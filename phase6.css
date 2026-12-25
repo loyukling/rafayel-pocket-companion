@@ -28,7 +28,7 @@ body[data-p6-period] main { position: relative; z-index: 1; }
 #p6portrait[data-mood="rest"], #p6portrait[data-mood="recovery"] { --p6-glow: #a6dbd8ba; }
 #p6portrait[data-mood="concern"] { --p6-glow: #c0a5eac2; }
 /* More visible ocean motion without deforming the face or replacing the image. */
-#p6portrait { --p6-lift: -10px; }
+#p6portrait { --p6-lift: -8px; }
 #p6portrait::before {
   content: ""; pointer-events: none; position: absolute; inset: -13px;
   border-radius: 32px; opacity: 0;
