@@ -181,7 +181,7 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   assert.equal(await page.locator('#p4privacyNotice').isVisible(),false);
   await page.getByText('個人陪伴設定與記憶', { exact: true }).click();
   assert.equal(await page.locator('#p4privacyNotice').isVisible(),true);
-  assert.equal(await page.locator('#p4style').innerText(),'傲嬌碎嘴魚');
+  assert.equal(await page.locator('#p4style').textContent(),'傲嬌碎嘴魚');
   assert.equal(await page.locator('select').count(),0);
   assert.equal(await page.locator('#p4routine-study').count(),0);
   assert.equal(await page.locator('#p4routine').getAttribute('data-mode'),'rest');
@@ -193,7 +193,7 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   await reload();
   assert.equal(await page.locator('#p4feeling-none').count(),0);
   assert.equal(await page.locator('#p4recovery').isChecked(), false);
-  assert.equal(await page.locator('#p4style').innerText(),'傲嬌碎嘴魚');
+  assert.equal(await page.locator('#p4style').textContent(),'傲嬌碎嘴魚');
   assert.equal(await page.locator('#p4routine-study').count(),0);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('rafayel-phase4-memory-v1')));
   assert.deepEqual(Object.keys(stored).sort(), ['badges','days','enabled','lastDay','style']);
