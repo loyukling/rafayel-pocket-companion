@@ -46,7 +46,14 @@
     <p id="p4feelingLabel">今天感覺如何？</p>
     <div id="p4feeling" class="p4choices" role="group" aria-labelledby="p4feelingLabel">${choiceButtons('p4feeling', feelings)}</div>
     <p id="p4dialogue" aria-live="polite"></p>
-    <div><button type="button" id="p4talk">說句話</button></div>
+    <div><button type="button" id="p4talk">聽他說句話</button></div>
+    <div id="p4dotChat">
+      <label for="p4dotDraft">說句話</label>
+      <textarea id="p4dotDraft" rows="3" maxlength="4000" autocomplete="off" spellcheck="false" placeholder="保鏢小姐，今天想跟我說什麼？"></textarea>
+      <button type="button" id="p4dotSend">複製並開啟傲嬌碎嘴魚 ↗</button>
+      <p id="p4dotStatus" role="status"></p>
+      <small>複製文字及記憶請求，到 Dot 對話貼上並送出。Dot 可保留適合的非敏感資訊；此頁不會自動送出或保存草稿。請勿輸入金鑰或機密。</small>
+    </div>
     <h3>復原模式</h3>
     <label><input type="checkbox" id="p4recovery"> 今天想放慢步調</label>
     <p id="p4recoveryStatus" role="status"></p>
@@ -365,6 +372,58 @@
     };
   }
   id('p4talk').onclick = () => { rememberVisit(); quote++; render(); };
+  // A user-initiated private handoff, not an undocumented Dot API.
+  // Never put a draft in a URL, storage, model prompt, or Worker request.
+  let handoffVersion = 0;
+  function clearDotDraft() {
+    handoffVersion++;
+    id('p4dotDraft').value = '';
+    setText('p4dotStatus', '');
+  }
+  id('p4dotDraft').oninput = () => {
+    handoffVersion++;
+    setText('p4dotStatus', '');
+  };
+  id('p4dotSend').onclick = async () => {
+    const draft = id('p4dotDraft');
+    const message = draft.value.trim();
+    if (!message) {
+      setText('p4dotStatus', '先寫下想說的話吧。');
+      draft.focus?.();
+      return;
+    }
+    if (message.length > 4000) {
+      setText('p4dotStatus', '請將訊息縮短至 4000 字元以內。');
+      return;
+    }
+    let destination;
+    try {
+      destination = new URL(id('dotLink').href);
+      if (destination.origin !== 'https://chatgpt.com' || destination.username || destination.password ||
+          !/^\/dots\/[A-Za-z0-9_~-]+\/?$/.test(destination.pathname)) throw new Error('Dot not configured');
+    } catch {
+      id('linkSettings').open = true;
+      id('dotUrl').focus?.();
+      setText('p4dotStatus', '請先在「個人連結設定」儲存妳的 ChatGPT Dot 網址，再按一次。');
+      return;
+    }
+    const version = ++handoffVersion;
+    const payload = message + '\n\n請回覆這段話，並記住適合長期保留的非敏感偏好或重要事項；不要保存敏感資訊。';
+    let copy;
+    try { copy = window.navigator?.clipboard?.writeText(payload); } catch {}
+    // Open synchronously in the click gesture, with no opener/referrer or draft in URL.
+    try { window.open(destination.origin + destination.pathname, '_blank', 'noopener,noreferrer'); } catch {}
+    try {
+      if (!copy) throw new Error('Clipboard unavailable');
+      await copy;
+      if (version === handoffVersion) setText('p4dotStatus', '已複製。請到 Dot 貼上並送出；若視窗未開啟，請使用下方的傲嬌碎嘴魚連結。');
+    } catch {
+      if (version === handoffVersion) {
+        draft.focus?.(); draft.select?.();
+        setText('p4dotStatus', '無法自動複製，請手動複製文字到 Dot，並請它記住適合長期保留的非敏感資訊。');
+      }
+    }
+  };
   id('p4recovery').onchange = () => setRecovery(id('p4recovery').checked);
   id('p4remember').onchange = () => {
     const enabled = id('p4remember').checked;
@@ -406,6 +465,7 @@
   window.addEventListener('rafayel:sync-failed', () => { taskState = 'unknown'; render(); });
   window.addEventListener('rafayel:rested', () => { afterFocus = false; if (focusIntent === 'rest') focusIntent = ''; rememberVisit('rest'); render(); });
   window.addEventListener('rafayel:locked', () => {
+    clearDotDraft();
     feeling = ''; taskState = 'unknown'; recentVisual = []; visualCursor = 0;
     cancelRequest(); requestKey = ''; suggestion = ''; attempted = false;
     if (recovery) setRecovery(false); else render();
@@ -416,6 +476,6 @@
   });
   setInterval(() => { if (!document.hidden) render(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
-  window.addEventListener('pagehide', () => { cancelRequest(); if (download) download.abort(); attempted = false; });
+  window.addEventListener('pagehide', () => { clearDotDraft(); cancelRequest(); if (download) download.abort(); attempted = false; });
   settings(); render(); void checkModel();
 })();
