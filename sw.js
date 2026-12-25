@@ -1,7 +1,7 @@
 /* Network-first public shell only. No API responses, key-bearing requests, or other repositories cached. */
 'use strict';
 const CACHE_PREFIX = 'rafayel-pocket-companion-shell-';
-const CACHE = CACHE_PREFIX + 'v6-7';
+const CACHE = CACHE_PREFIX + 'v6-8';
 const BASE = new URL('./',self.registration.scope);
 const PATHS = ['index.html','phase3.js','phase4.js','phase6.js','phase6.css','manifest.webmanifest','rafayel-portrait.webp','rafayel-background.webp','icons/companion-192.png','icons/companion-512.png'];
 const publicUrls = PATHS.map(path=>new URL(path,BASE).href);

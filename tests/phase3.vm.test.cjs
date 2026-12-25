@@ -581,3 +581,12 @@ test('Dot composer handles empty draft, unsafe destinations and clipboard failur
   app.window.dispatchEvent({type:'pagehide'});
   assert.equal(draft.value,'');
 });
+
+
+test('Phase 4 privacy notice is nested inside collapsed personal settings', () => {
+  const source = fs.readFileSync(path.join(__dirname,'../phase4.js'),'utf8');
+  const details = source.match(/<details><summary>個人陪伴設定與記憶<\/summary>[\s\S]*?<\/details>/)?.[0];
+  assert(details);
+  assert.match(details, /id="p4privacyNotice"[\s\S]*心情與復原模式僅暫存於本頁/);
+  assert.equal((source.match(/心情與復原模式僅暫存於本頁/g)||[]).length, 1);
+});

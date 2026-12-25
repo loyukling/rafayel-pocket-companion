@@ -67,8 +67,8 @@
       <p><label><input type="checkbox" id="p4remember"> 記住非敏感的偏好與紀念冊</label></p>
       <button type="button" id="p4clearMemory">清除陪伴記憶</button>
       <p id="p4memoryStatus" role="status"></p>
-    </details>
-    <p><small>心情與復原模式僅暫存於本頁，重新整理或鎖定即清除。選擇性保存固定偏好與紀念冊數字；不保存心情、對話、任務內容、金鑰或個人日程。不會因沒登入或休息而扣分。</small></p>`;
+      <p id="p4privacyNotice"><small>心情與復原模式僅暫存於本頁，重新整理或鎖定即清除。選擇性保存固定偏好與紀念冊數字；不保存心情、對話、任務內容、金鑰或個人日程。不會因沒登入或休息而扣分。</small></p>
+    </details>`;
   id('p3mood').closest('section').after(panel);
   function setText(name, value) {
     const el = id(name);
