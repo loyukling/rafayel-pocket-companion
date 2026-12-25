@@ -19,6 +19,7 @@ A personal digital companion designed to make working, studying and tracking per
 - Lock Companion control to clear the active session.
 - Personal productivity and visual companionship.
 - Phase 3 intelligent companionship using browser-side rules (no additional API or subscription).
+- Phase 4 personalised companionship, with local preferences and optional recovery support.
 
 ### Phase 3 — 海洋陪伴日誌
 
@@ -31,6 +32,19 @@ A personal digital companion designed to make working, studying and tracking per
 | Companion mood | Changes according to focus, rest, task progress and pending rest reminders; it does not infer the user's emotional state. |
 
 The daily counters reset at browser-local midnight. These are observed completion events, not unique tasks or a full historical Notion activity report. A task that is unchecked and completed again may be counted again; tracking is most accurate in a single active tab. The focus timer retains its original behaviour and is not restored after a full page reload. Locked or failed synchronization states do not expose current Notion progress.
+
+### Phase 4 — 私人陪伴
+
+| Feature | Behaviour |
+| --- | --- |
+| Companion memory | Stores only predefined dialogue style, general routine preference, local voice speed, aggregate companionship days and earned milestone flags. Can be disabled or cleared in 個人陪伴設定與記憶. |
+| Affinity / ocean scrapbook | Unfolds original dialogue at 1, 3 and 7 cumulative companionship days. An explicit dialogue interaction, completed task/focus session or acknowledged rest can mark the day once. No streak requirement, penalties, or dependency on productivity. |
+| Voice | Read a Phase 4 response aloud on request using a device-local Traditional Chinese voice (Taiwan preferred) at natural or slower speed. If unavailable, use the text response; never fall back to an online voice for Phase 4. This is ordinary device TTS, not character voice cloning. Existing portrait voice controls remain unchanged. |
+| Time-aware dialogue | Morning, afternoon, evening and late-night greetings use the browser's local time. |
+| Emotional check-in | An optional self-reported feeling changes the companion's response. No inferred or diagnosed emotional state. The choice is held in page memory only. |
+| Recovery mode | Manually enable softer Phase 3 and Phase 4 dialogue without changing Notion, clearing tasks, or interrupting the original focus timer. Disable whenever you want. The choice is cleared on refresh/lock. |
+
+No additional paid APIs or server changes are needed. The affinity record is a local scrapbook, not a measure of personal worth or a requirement to interact. It does not record dates individually beyond the last marked day, and does not store check-ins or recovery settings.
 
 ### Regression tests
 
@@ -46,7 +60,7 @@ npx playwright install chromium
 node tests/phase3.test.cjs
 ```
 
-Both suites use a mocked Notion Worker and a fake Companion Key. They do not require access to a real Notion workspace. The browser suite can use an existing Chromium executable via the optional `CHROMIUM_PATH` environment variable.
+The simulated suite covers Phases 3 and 4. Both suites use a mocked Notion Worker and a fake Companion Key. They do not require access to a real Notion workspace. The browser suite can use an existing Chromium executable via the optional `CHROMIUM_PATH` environment variable.
 
 
 ## Architecture
@@ -71,6 +85,8 @@ Keep Notion integration tokens and backend secrets in Cloudflare Worker secrets,
 
 Phase 3 stores only the current browser-local date and numeric daily completion/focus totals in `rafayel-phase3-stats-v1`. Notion task IDs and checked states are compared in memory only; task titles, IDs, dialogue and credentials are not added to this storage record. Clear today's statistics with 清除今日統計. Existing local task/shortcut storage and the session-only key are unchanged.
 
+Phase 4 stores only controlled preference values, an enable/disable setting, cumulative companionship days, last marked local date, and milestone flags in `rafayel-phase4-memory-v1`. The user can disable or clear this independent record. A disabled record retains only the opt-out flag. Emotional check-ins and recovery mode are not persisted; lock/refresh clears them. Phase 4 reading is user-triggered and uses a device-local voice only. No new external network requests are introduced.
+
 ## Roadmap
 
 - [x] Visual companion interface
@@ -79,7 +95,8 @@ Phase 3 stores only the current browser-local date and numeric daily completion/
 - [x] Session persistence and locking
 - [ ] Direct AI companion integration
 - [x] Context-aware dialogue, encouragement, rest reminders, daily summary and companion mood
-- [ ] Enhanced voice interactions
+- [x] Personalised memory, affinity scrapbook, time-aware dialogue, optional local voice, check-ins and recovery mode
+- [ ] Advanced conversational AI and cross-device memory
 
 AI companionship is part of the broader project vision; direct integration with the separate ChatGPT companion has not been verified.
 

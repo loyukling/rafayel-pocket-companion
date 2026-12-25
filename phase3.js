@@ -30,7 +30,7 @@
   }
   let stats = loadStats();
   let previous = null, current = null, syncState = 'unknown';
-  let active = null, elapsed = 0, reminded = false;
+  let active = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
   panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><button type="button" id="p3clear">清除今日統計</button><p><small id="p3privacy">僅在此瀏覽器保存今日日期、任務完成次數、專注秒數與完成的專注時段。不保存 Notion 任務名稱、識別碼、對話或金鑰。統計以本頁觀察到的活動為準；背景播放中的專注計時也會計入。</small></p>';
@@ -56,6 +56,7 @@
     return false;
   }
   function mood() {
+    if (recovery) return '陪妳慢慢來 🫧';
     if (reminded) return '關心妳 💜';
     if (active?.mode === 'rest') return '陪妳休息 🫧';
     if (active) return '專心陪伴 🌊';
@@ -73,6 +74,7 @@
     else setText('p3privacy', '僅在此瀏覽器保存今日日期、任務完成次數、專注秒數與完成的專注時段。不保存 Notion 任務名稱、識別碼、對話或金鑰。統計以本頁觀察到的活動為準；背景執行的專注計時也會計入。');
   }
   function contextual() {
+    if (recovery) return '保鏢小姐，今天先把自己照顧好。想休息就休息，任務不必急著完成。';
     if (reminded) return '保鏢小姐，先喝水、伸伸懶腰吧。海又不會跑掉。';
     if (syncState === 'failed') return 'Notion 暫時沒有更新成功。別急，等連線恢復再看進度吧。';
     if (!current) return '今天想做什麼？挑件小事慢慢來，我陪妳。';
@@ -85,9 +87,10 @@
   function celebrate(count) {
     stats.completed += count;
     persist();
-    message(reminded
+    message(recovery ? '做了一點就很棒啦。不用再多做什麼，休息也值得肯定。' : reminded
       ? '又完成 ' + count + ' 項！做得很好，現在真的該休息一下啦。'
       : '哼哼，又完成 ' + count + ' 項任務！今天的努力值得一朵小浪花。');
+    window.dispatchEvent(new Event('rafayel:celebration'));
   }
 
   // Compare only successive, authenticated snapshots in memory. Initial loads,
@@ -127,6 +130,11 @@
     message('陪伴已鎖定。想聊天的時候，我就在這裡。');
     paint();
   });
+  window.addEventListener('rafayel:recovery', event => {
+    recovery = event.detail?.enabled === true;
+    if (syncState !== 'locked') talk();
+    paint();
+  });
   window.addEventListener('rafayel:local-completed', () => {
     rollover();
     celebrate(1);
@@ -155,6 +163,7 @@
     elapsed = 0;
     reminded = false;
     message('休息好了？那就照妳自己的步調來。');
+    window.dispatchEvent(new Event('rafayel:rested'));
   }
   window.addEventListener('rafayel:focus', event => {
     const { action, mode, end, startedAt } = event.detail;
