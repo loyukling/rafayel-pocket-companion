@@ -244,7 +244,7 @@ test('calendar navigation and mobile date details, iPad and desktop layout',asyn
   assert(await page.locator('#p3annual').isVisible());
 });
 test('annual pie keeps a 4.3% rest label inside the circle at all viewport sizes',async({page})=>{
-  await page.evaluate(()=>localStorage.setItem('rafayel-phase3-journal-v1',JSON.stringify({'2026-12-25':{visited:true,work:476,study:481,rest:43}})));
+  await page.addInitScript(()=>localStorage.setItem('rafayel-phase3-journal-v1',JSON.stringify({'2026-12-25':{visited:true,work:476,study:481,rest:43}})));
   await page.reload();
   await page.locator('#p3annualDetails summary').click();
   const labels=page.locator('#p3annualPie .p3pieLabel');
