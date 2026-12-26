@@ -107,9 +107,10 @@ body[data-p6-mini="on"] #p6settingsStatus, body[data-p6-mini="on"] #p6install { 
 
 
 /* Private Dot draft: same ocean-lavender glass palette, no layout spill. */
-#p4dotChat { display: grid; gap: 8px; margin: 10px 0 16px; }
+#p4dotChat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 16px; }
 #p4dotChat textarea { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-height: 90px; resize: vertical; border: 1px solid #b6c6e0; border-radius: 14px; background: #f5f5ffda; color: #173b60; padding: 12px; font: inherit; }
 #p4dotChat textarea:focus-visible { outline: 2px solid #385b83; outline-offset: 2px; }
-#p4dotSend { justify-self: start; margin: 0; }
-#p4dotStatus { margin: 0; font-size: 14px; }
+#p4dotChat > #p4dotSend, #p4dotChat > #p4phone { box-sizing: border-box; flex: 0 1 8.25rem; margin: 0; text-align: center; padding: 12px 8px; white-space: nowrap; }
+#p4dotChat > #p4phone[hidden] { display: none; }
+#p4dotStatus { flex: 0 0 100%; margin: 0; font-size: 14px; }
 #p4dotStatus:empty { display: none; }
