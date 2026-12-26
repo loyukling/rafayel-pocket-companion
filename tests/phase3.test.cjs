@@ -260,5 +260,22 @@ test('annual pie keeps a 4.3% rest label inside the circle at all viewport sizes
     assert(inside,'pie labels must be inside the circle at '+width+'px');
   }
 });
+test('muted music preview is discreet and does not affect mini mode',async({page})=>{
+  const button=page.locator('#musicToggle');
+  assert.equal(await button.isDisabled(),true);
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:840});
+    const box=await button.boundingBox();assert(box);
+    assert.equal(box.width,15);assert.equal(box.height,15);
+    const icon=await button.locator('svg').boundingBox();assert(icon);
+    assert.equal(icon.width,11);assert.equal(icon.height,11);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
+  await page.locator('#p6mini').click();
+  assert.equal(await button.isVisible(),false);
+  await page.locator('#p6mini').click();
+  assert.equal(await button.isVisible(),true);
+  assert.equal(await page.locator('iframe[src*="spotify"], audio').count(),0);
+});
 main().catch(error => { console.error(error); process.exitCode = 1; });
 
