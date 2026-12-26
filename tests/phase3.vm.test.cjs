@@ -580,3 +580,31 @@ test('separate focus and rest counters, calendar navigation and journal opt-out'
   await app.advance(150000);assert.equal(app.data.requests.filter(r=>r.url.includes('/journal')).length,before);
   assert.match(app.id('p3journalStatus').textContent,/停用/);
 });
+
+test('daily focus and rest counters reset at midnight, keep timer and journal', async()=>{
+  const app=setup();app.data.now=Date.parse('2026-12-25T22:50:00Z');
+  app.run("mode('work');start()");await app.advance(25*60000);
+  app.run("mode('rest');start()");await app.advance(5*60000);
+  assert.match(app.id('stats').textContent,/專注時段：1 · 休息時段：1/);
+  const day1=JSON.parse(app.data.local.get('rafayel-phase3-journal-v1'))['2026-12-25'];
+  assert.equal(day1.work,1500);assert.equal(day1.rest,300);
+  const reloaded=app.reload();assert.match(reloaded.id('stats').textContent,/專注時段：1 · 休息時段：1/);
+  reloaded.data.now=Date.parse('2026-12-25T23:55:00Z');
+  reloaded.run("mode('study');start()");await reloaded.advance(10*60000);
+  assert.match(reloaded.id('stats').textContent,/專注時段：0 · 休息時段：0/);
+  assert.equal(reloaded.id('clock').textContent,'15:00');
+  await reloaded.advance(15*60000);
+  assert.match(reloaded.id('stats').textContent,/專注時段：1 · 休息時段：0/);
+  const daily=JSON.parse(reloaded.data.local.get('rafayel-phase3-journal-v1'));
+  assert.equal(daily['2026-12-25'].work,1500);assert.equal(daily['2026-12-25'].rest,300);
+  assert.equal(daily['2026-12-25'].study,300);assert.equal(daily['2026-12-26'].study,1200);
+  await reloaded.advance(24*3600000);
+  assert.match(reloaded.id('stats').textContent,/專注時段：0 · 休息時段：0/);
+  assert.match(reloaded.reload().id('stats').textContent,/專注時段：0 · 休息時段：0/);
+});
+test('undated legacy counters do not become today’s totals',()=>{
+  const app=setup();app.data.local.removeItem?.('rafayel-focus-counts-v1');app.data.local.delete('rafayel-focus-counts-v1');
+  app.data.local.set('focusCount','19');app.data.local.set('restCount','8');
+  app.data.local.set(STATS,JSON.stringify({date:'2026-12-24',sessions:19}));
+  assert.match(app.reload().id('stats').textContent,/專注時段：0 · 休息時段：0/);
+});
