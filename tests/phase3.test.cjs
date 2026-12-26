@@ -260,9 +260,12 @@ test('annual pie keeps a 4.3% rest label inside the circle at all viewport sizes
     assert(inside,'pie labels must be inside the circle at '+width+'px');
   }
 });
-test('muted music preview is discreet and does not affect mini mode',async({page})=>{
+test('Spotify link is discreet, opens playlist externally and does not affect mini mode',async({page})=>{
   const button=page.locator('#musicToggle');
-  assert.equal(await button.isDisabled(),true);
+  assert.equal(await button.getAttribute('href'),'https://open.spotify.com/playlist/6KaW5YgXF9Pro6G2PbABbM');
+  assert.equal(await button.getAttribute('target'),'_blank');
+  assert.equal(await button.getAttribute('rel'),'noopener noreferrer');
+  assert.equal(await button.isEnabled(),true);
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:840});
     const box=await button.boundingBox();assert(box);
