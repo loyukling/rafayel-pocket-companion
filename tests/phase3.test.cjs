@@ -243,5 +243,22 @@ test('calendar navigation and mobile date details, iPad and desktop layout',asyn
   await page.locator('#p3annualDetails summary').click();
   assert(await page.locator('#p3annual').isVisible());
 });
+test('annual pie keeps a 4.3% rest label inside the circle at all viewport sizes',async({page})=>{
+  await page.evaluate(()=>localStorage.setItem('rafayel-phase3-journal-v1',JSON.stringify({'2026-12-25':{visited:true,work:476,study:481,rest:43}})));
+  await page.reload();
+  await page.locator('#p3annualDetails summary').click();
+  const labels=page.locator('#p3annualPie .p3pieLabel');
+  assert.equal(await labels.count(),3);
+  assert.equal(await page.locator('#p3annualPie .p3pieTiny').textContent(),'休息4.3%');
+  for(const [width,height] of [[320,740],[390,844],[768,1024],[1440,900]]){
+    await page.setViewportSize({width,height});
+    const inside=await labels.evaluateAll(nodes=>nodes.every(label=>{
+      const p=label.parentElement.getBoundingClientRect(),r=label.getBoundingClientRect();
+      const radius=Math.min(p.width,p.height)/2, cx=p.left+p.width/2,cy=p.top+p.height/2;
+      return [r.left,r.right].every(x=>[r.top,r.bottom].every(y=>Math.hypot(x-cx,y-cy)<=radius+1));
+    }));
+    assert(inside,'pie labels must be inside the circle at '+width+'px');
+  }
+});
 main().catch(error => { console.error(error); process.exitCode = 1; });
 
