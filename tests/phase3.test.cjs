@@ -179,7 +179,8 @@ test('local task completion, privacy, clear and midnight rollover', async ({ pag
 });
 test('Phase 4 browser: private check-in, recovery, preference persistence and memory controls', async ({ page, has, login, reload }) => {
   await login();
-  await page.locator('#p4feeling').selectOption('tired');
+  await page.locator('#p4feeling-tired').click();
+  assert.equal(await page.locator('#p4feeling-tired').getAttribute('aria-pressed'),'true');
   await has('#p4dialogue', '不用逞強');
   assert.equal(await page.locator('#p4recovery').isChecked(), false);
   await page.locator('#p4recovery').check();
@@ -187,15 +188,16 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   await has('#p4recoveryStatus', '復原模式已開啟');
   assert.equal(await page.evaluate(() => localStorage.getItem('rafayel-phase4-memory-v1')), null);
   await page.getByText('個人陪伴設定與記憶', { exact: true }).click();
-  await page.locator('#p4style').selectOption('gentle');
-  await page.locator('#p4routine').selectOption('study');
+  assert.equal(await page.locator('#p4style').innerText(),'傲嬌碎嘴魚');
+  assert.equal(await page.locator('select').count(),0);
+  await page.locator('#p4routine-study').click();
   await page.locator('#p4talk').click();
   await has('#p4affinity', '1 天');
   await reload();
-  assert.equal(await page.locator('#p4feeling').inputValue(), '');
+  assert.equal(await page.locator('#p4feeling-none').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#p4recovery').isChecked(), false);
-  assert.equal(await page.locator('#p4style').inputValue(), 'gentle');
-  assert.equal(await page.locator('#p4routine').inputValue(), 'study');
+  assert.equal(await page.locator('#p4style').innerText(),'傲嬌碎嘴魚');
+  assert.equal(await page.locator('#p4routine-study').getAttribute('aria-pressed'),'true');
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('rafayel-phase4-memory-v1')));
   assert.deepEqual(Object.keys(stored).sort(), ['badges','days','enabled','lastDay','routine','style']);
   await page.getByText('個人陪伴設定與記憶', { exact: true }).click();

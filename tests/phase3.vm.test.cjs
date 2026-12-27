@@ -209,16 +209,18 @@ function eventStub() { return { preventDefault() {} }; }
 
 const MEMORY = 'rafayel-phase4-memory-v1';
 const readMemory = app => JSON.parse(app.data.local.get(MEMORY) || 'null');
-function change(app, name, value) { const el = app.id(name); el.value = value; el.onchange(); }
+function change(app, name, value) { app.id(name+'-'+(value||'none')).click(); }
+function selected(app, name, value) { return app.id(name+'-'+(value||'none')).getAttribute('aria-pressed') === 'true'; }
 test('Phase 4: persistent controlled preferences and opt-out/clear', async () => {
   let app = setup();
-  change(app,'p4style','gentle');
   change(app,'p4routine','study');
-  assert.match(app.id('p4dialogue').textContent,/小主題慢慢學/);
+  assert.match(app.id('p4dialogue').textContent,/先挑一小段/);
   assert.deepEqual(Object.keys(readMemory(app)).sort(),['badges','days','enabled','lastDay','routine','style']);
   app = app.reload();
-  assert.equal(app.id('p4style').value,'gentle');
-  assert.equal(app.id('p4routine').value,'study');
+  assert.equal(app.id('p4style').textContent,'傲嬌碎嘴魚');
+  assert.doesNotMatch(scripts.join('\n'), /<select\b/i);
+  assert.equal(readMemory(app).style,'playful');
+  assert(selected(app,'p4routine','study'));
   app.id('p4remember').checked = false; app.id('p4remember').onchange();
   assert.deepEqual(readMemory(app),{enabled:false});
   change(app,'p4routine','work');
@@ -226,10 +228,18 @@ test('Phase 4: persistent controlled preferences and opt-out/clear', async () =>
   assert.deepEqual(readMemory(app),{enabled:false});
   app = app.reload();
   assert.equal(app.id('p4remember').checked,false);
-  assert.equal(app.id('p4routine').value,'balanced');
+  assert(selected(app,'p4routine','balanced'));
   app.id('p4remember').checked = true; app.id('p4remember').onchange();
   app.id('p4clearMemory').onclick(); assert.equal(readMemory(app),null);
-  assert.equal(app.id('p4style').value,'playful');
+  assert.equal(app.id('p4style').textContent,'傲嬌碎嘴魚');
+});
+test('Phase 4: retired personality selection migrates without losing routine or milestones', () => {
+  let app=setup();
+  app.data.local.set(MEMORY, JSON.stringify({enabled:true,style:'concise',routine:'work',days:7,lastDay:'2026-12-24',badges:3}));
+  app=app.reload();
+  assert.equal(app.id('p4style').textContent,'傲嬌碎嘴魚');
+  assert(selected(app,'p4routine','work'));
+  assert.deepEqual(readMemory(app), {enabled:true,style:'playful',routine:'work',days:7,lastDay:'2026-12-24',badges:3});
 });
 test('Phase 4: time-aware dialogue updates at local hour boundaries', async () => {
   const app = setup();
@@ -245,6 +255,10 @@ test('Phase 4: emotional check-ins and recovery are ephemeral and never alter No
   let app = setup(); await app.login();
   assert.equal(readMemory(app),null);
   change(app,'p4feeling','stressed');
+  assert(selected(app,'p4feeling','stressed'));
+  assert(!selected(app,'p4feeling',''));
+  change(app,'p4feeling',''); assert(selected(app,'p4feeling',''));
+  change(app,'p4feeling','stressed');
   assert.match(app.id('p4dialogue').textContent,/不用現在全部解決/);
   assert.match(app.id('p4recoveryStatus').textContent,/自行開啟/);
   assert.equal(app.id('p4recovery').checked,false);
@@ -259,11 +273,11 @@ test('Phase 4: emotional check-ins and recovery are ephemeral and never alter No
   assert.equal(app.id('liveTasks').querySelectorAll('input').length,2);
   assert.equal(app.data.requests.filter(r=>r.method==='PATCH').length,0);
   app = app.reload(); await app.flush();
-  assert.equal(app.id('p4feeling').value,''); assert.equal(app.id('p4recovery').checked,false);
+  assert(selected(app,'p4feeling','')); assert.equal(app.id('p4recovery').checked,false);
   change(app,'p4feeling','tired');
   app.id('p4recovery').checked=true; app.id('p4recovery').onchange();
   app.id('lockNotion').onclick();
-  assert.equal(app.id('p4feeling').value,''); assert.equal(app.id('p4recovery').checked,false);
+  assert(selected(app,'p4feeling','')); assert.equal(app.id('p4recovery').checked,false);
   assert.match(app.id('p3dialogue').textContent,/已鎖定/);
   assert.equal(readMemory(app),null);
 });
@@ -291,14 +305,14 @@ test('Text-only companion: legacy voice setting removed, all interaction paths s
   let app = setup();
   app.data.local.set(MEMORY, JSON.stringify({enabled:true,style:'gentle',routine:'study',voice:'slow',days:3,lastDay:'2026-12-24',badges:5}));
   app = app.reload();
-  assert.deepEqual(readMemory(app), {enabled:true,style:'gentle',routine:'study',days:3,lastDay:'2026-12-24',badges:5});
+  assert.deepEqual(readMemory(app), {enabled:true,style:'playful',routine:'study',days:3,lastDay:'2026-12-24',badges:5});
   for (const name of ['audio','p4speak','p4voice','p4voiceStatus']) assert.equal(app.id(name), undefined);
   assert.doesNotMatch(scripts.join('\n'), /speechSynthesis|SpeechSynthesisUtterance|new\s+Audio\s*\(/);
   app.id('p6portrait').onclick(); assert.match(app.id('line').textContent,/怎麼|喝水|好心情/);
   app.run("say('comfort');say('rest');mode('study');start()");
   await app.advance(25*60000);
   assert.match(app.id('line').textContent,/時間到/);
-  app.id('p4talk').onclick(); assert.match(app.id('p4dialogue').textContent,/小主題/);
+  app.id('p4talk').onclick(); assert.match(app.id('p4dialogue').textContent,/海洋小日記/);
   await app.login();
   const task=app.id('liveTasks').querySelectorAll('input')[0];
   task.checked=true; task.onchange(); await app.flush();
@@ -312,11 +326,11 @@ test('Phase 4: malformed and untrusted preference values fall back safely', () =
   const app = setup();
   app.data.local.set(MEMORY,JSON.stringify({style:'<script>',routine:'confidential schedule',voice:'unexpected',days:-2,lastDay:'secret',badges:100,feeling:'tired'}));
   const fresh=app.reload();
-  assert.equal(fresh.id('p4style').value,'playful');
-  assert.equal(fresh.id('p4routine').value,'balanced');
+  assert.equal(fresh.id('p4style').textContent,'傲嬌碎嘴魚');
+  assert(selected(fresh,'p4routine','balanced'));
   assert.equal(fresh.id('p4voice'), undefined);
   assert.equal(Object.hasOwn(readMemory(fresh),'voice'), false);
-  assert.equal(fresh.id('p4feeling').value,'');
+  assert(selected(fresh,'p4feeling',''));
   fresh.id('p4talk').onclick();
   assert.equal(readMemory(fresh).days,1);
   assert(!JSON.stringify(readMemory(fresh)).includes('feeling'));
