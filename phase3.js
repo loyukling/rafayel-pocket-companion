@@ -405,7 +405,17 @@
   function randomAgendaLine(context) {
     if(!Array.isArray(context.agenda))return '今天的行程暫時未載入，先照妳的步調來。';
     const available=[...new Set(context.agenda.filter(e=>!isFocusModeCard(e)).map(eventName).map(n=>n.replace(/\s+/g,' ').trim()).filter(Boolean))];
-    if(!available.length){lastAgendaSample=null;return '今天沒有其他已安排的活動，這段時間可以留給自己。';}
+    if(!available.length){
+      lastAgendaSample=null;
+      return varied([
+        '今天沒有其他已安排的活動，這段時間可以留給自己。',
+        '今天的空檔很珍貴，慢慢享受就好。',
+        '今天可以把時間留給自己，不需要再排滿。',
+        '沒有額外行程也很好，保鏢小姐，先吹吹海風吧。',
+        '今天不必找事做，安靜待一會兒也值得。',
+        '把今天的空白留給妳自己，想怎麼過都可以。'
+      ],['']).trim();
+    }
     const date=day();
     const candidates=available.length>1&&lastAgendaSample?.date===date?available.filter(n=>n!==lastAgendaSample.name):available;
     const name=candidates[Math.floor(Math.random()*candidates.length)];

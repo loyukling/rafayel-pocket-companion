@@ -764,7 +764,8 @@ test('Random daily and rest reflections select ordinary today activities only, w
  const first=choose(),second=choose();assert.notEqual(first,second);
  app.id('p3rest').onclick();let rest=app.id('p3dialogue').textContent.split('\n');assert.equal(rest.length,3);assert.match(rest[1],/Ordinary (GitHub project|Ballet class)/);assert.equal(rest[1].includes('GitHub')?'GitHub':'Ballet',first);
  app.window.dispatchEvent({type:'rafayel:calendar-month',detail:{month:'2026-12',entries:entries.slice(2,5)}});
- app.id('p3talk').onclick();assert.match(app.id('p3dialogue').textContent,/沒有其他已安排的活動/);assert.doesNotMatch(app.id('p3dialogue').textContent,/Working|Studying|Resting/);
+ app.id('p3talk').onclick();const empty1=app.id('p3dialogue').textContent.split('\n')[0];assert.doesNotMatch(empty1,/Working|Studying|Resting|Ordinary/);
+ app.id('p3rest').onclick();const empty2=app.id('p3dialogue').textContent.split('\n')[1];assert.doesNotMatch(empty2,/Working|Studying|Resting|Ordinary/);assert.notEqual(empty1.replace('保鏢小姐，',''),empty2);
  app.id('lockNotion').onclick();await app.flush();assert.doesNotMatch(app.id('p3dialogue').textContent,/Ordinary/);
  assert.equal([...app.data.local.values()].some(x=>x.includes('Ordinary GitHub project')||x.includes('Ordinary Ballet class')),false);
 });
