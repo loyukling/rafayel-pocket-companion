@@ -18,6 +18,36 @@ A personal digital companion designed to make working, studying and tracking per
 - Automatic reconnection and authentication error handling.
 - Lock Companion control to clear the active session.
 - Personal productivity and visual companionship.
+- Phase 3 intelligent companionship using browser-side rules (no additional API or subscription).
+
+### Phase 3 — 海洋陪伴日誌
+
+| Feature | Behaviour |
+| --- | --- |
+| Context-aware dialogue | Traditional Chinese responses based on the latest successfully synced Notion task progress. |
+| Proactive encouragement | Celebrates confirmed unchecked-to-checked task transitions and local task completions; initial loads and unchanged refreshes do not count as completions. |
+| Rest reminders | Prompts after 25 minutes of active work/study countdown time, including time spent in a background tab. Pause/reset stops counting; completing a five-minute rest countdown or selecting 我休息好了 acknowledges the reminder. |
+| Daily summary | Shows today's observed task completion events, focused minutes, completed focus sessions and current Notion progress while connected. |
+| Companion mood | Changes according to focus, rest, task progress and pending rest reminders; it does not infer the user's emotional state. |
+
+The daily counters reset at browser-local midnight. These are observed completion events, not unique tasks or a full historical Notion activity report. A task that is unchecked and completed again may be counted again; tracking is most accurate in a single active tab. The focus timer retains its original behaviour and is not restored after a full page reload. Locked or failed synchronization states do not expose current Notion progress.
+
+### Regression tests
+
+Run the dependency-free simulated integration tests:
+```sh
+node --test tests/phase3.vm.test.cjs
+```
+
+For additional real-browser checks, install Playwright and Chromium locally:
+```sh
+npm install --no-save playwright
+npx playwright install chromium
+node tests/phase3.test.cjs
+```
+
+Both suites use a mocked Notion Worker and a fake Companion Key. They do not require access to a real Notion workspace. The browser suite can use an existing Chromium executable via the optional `CHROMIUM_PATH` environment variable.
+
 
 ## Architecture
 
@@ -39,6 +69,8 @@ flowchart LR
 
 Keep Notion integration tokens and backend secrets in Cloudflare Worker secrets, never in public repository files. The Companion Key is stored in browser session storage for convenience; it remains accessible to same-origin JavaScript and is not a substitute for a hardened authentication system. Use the Lock Companion control on shared devices.
 
+Phase 3 stores only the current browser-local date and numeric daily completion/focus totals in `rafayel-phase3-stats-v1`. Notion task IDs and checked states are compared in memory only; task titles, IDs, dialogue and credentials are not added to this storage record. Clear today's statistics with 清除今日統計. Existing local task/shortcut storage and the session-only key are unchanged.
+
 ## Roadmap
 
 - [x] Visual companion interface
@@ -46,7 +78,8 @@ Keep Notion integration tokens and backend secrets in Cloudflare Worker secrets,
 - [x] Automatic task refresh
 - [x] Session persistence and locking
 - [ ] Direct AI companion integration
-- [ ] Enhanced voice interactions and wellness reminders
+- [x] Context-aware dialogue, encouragement, rest reminders, daily summary and companion mood
+- [ ] Enhanced voice interactions
 
 AI companionship is part of the broader project vision; direct integration with the separate ChatGPT companion has not been verified.
 
