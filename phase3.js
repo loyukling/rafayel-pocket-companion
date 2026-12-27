@@ -423,7 +423,7 @@
     if(!context)return varied(restOpen,['想繼續、再休息一下，或什麼都不做，都可以。','妳自己決定下一步，不用急。']);
     const progress=context.done>0?'妳剛才的努力值得肯定：即時任務已完成 '+context.done+'／'+context.total+' 項。':'休息本身就值得肯定，不需要先完成任務才可以休息。';
     const names=context.agenda&&agendaNames(context.agenda);
-    return '歡迎回來，保鏢小姐。'+progress+(names?'今天的行程包含'+names+'，不用急著趕。':'')+'想繼續工作、讀書，或再休息一會兒，都由妳決定。';
+    return '歡迎回來，保鏢小姐。'+progress+'\n'+(names?'今天的行程包含'+names+'，不用急著趕。':'今天可以按自己舒服的節奏安排。')+'\n'+'想繼續工作、讀書，或再休息一會兒，都由妳決定。';
   }
   function celebrate(count) {
     stats.completed += count;

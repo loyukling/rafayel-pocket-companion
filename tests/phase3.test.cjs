@@ -412,6 +412,7 @@ test('Companion buttons use local check-in or authenticated today agenda, no pri
   await page.locator('#p3rest').click();
   assert.equal(await page.locator('#p4recovery').isChecked(),false);
   await has('#p3dialogue','完成 1／2 項');
+  assert.equal((await page.locator('#p3dialogue').textContent()).split('\n').length,3);
   await page.locator('#lockNotion').click();
   assert.doesNotMatch(await page.locator('#p3dialogue').textContent(),/MOCK_PRIVATE_AGENDA/);
   await page.locator('#p3rest').click();
