@@ -192,7 +192,9 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   assert.equal(await page.locator('select').count(),0);
   assert.equal(await page.locator('#p4routine-study').count(),0);
   assert.equal(await page.locator('#p4routine').getAttribute('data-mode'),'rest');
-  await page.locator('#p4talk').click();
+  assert.equal(await page.locator('#p4talk').count(),0);
+  assert.equal(await page.locator('#p4dotDraft').count(),1);
+  await page.locator('#p3rest').click();
   await has('#p4affinity', '1 天');
   await reload();
   assert.equal(await page.locator('#p4feeling-none').getAttribute('aria-pressed'),'true');

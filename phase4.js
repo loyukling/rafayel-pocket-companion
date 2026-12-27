@@ -46,7 +46,6 @@
     <p id="p4feelingLabel">今天感覺如何？</p>
     <div id="p4feeling" class="p4choices" role="group" aria-labelledby="p4feelingLabel">${choiceButtons('p4feeling', feelings)}</div>
     <p id="p4dialogue" aria-live="polite"></p>
-    <div><button type="button" id="p4talk">聽他說句話</button></div>
     <div id="p4dotChat">
       <label for="p4dotDraft">說句話</label>
       <textarea id="p4dotDraft" rows="3" maxlength="4000" autocomplete="off" spellcheck="false" placeholder="保鏢小姐，今天想跟我說什麼？"></textarea>
@@ -371,7 +370,6 @@
       render();
     };
   }
-  id('p4talk').onclick = () => { rememberVisit(); quote++; render(); };
   // A user-initiated private handoff, not an undocumented Dot API.
   // Never put a draft in a URL, storage, model prompt, or Worker request.
   let handoffVersion = 0;
@@ -416,7 +414,10 @@
     try {
       if (!copy) throw new Error('Clipboard unavailable');
       await copy;
-      if (version === handoffVersion) setText('p4dotStatus', '已複製。請到 Dot 貼上並送出；若視窗未開啟，請使用下方的傲嬌碎嘴魚連結。');
+      if (version === handoffVersion) {
+        rememberVisit(); quote++; render();
+        setText('p4dotStatus', '已複製。請到 Dot 貼上並送出；若視窗未開啟，請使用下方的傲嬌碎嘴魚連結。');
+      }
     } catch {
       if (version === handoffVersion) {
         draft.focus?.(); draft.select?.();
