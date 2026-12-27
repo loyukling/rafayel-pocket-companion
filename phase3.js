@@ -114,7 +114,7 @@
   }
 
   let privateMonth='',privateEvents=[],privateCalendarReady=false;
-  const privateMonthCache=new Map();
+  const privateMonthCache=new Map();let paintedPrivateMonth='',paintedPrivateEvents=null;
   function selectPrivateMonth(month){privateMonth=month;privateEvents=privateMonthCache.get(month)||[];privateCalendarReady=true;id('p3yearDetails').dataset.privateCalendar='on';lastDiaryPaint='';}
   const calendarMonthKey=()=>String(viewYear)+'-'+String(viewMonth).padStart(2,'0');
   const dateKey=d=>calendarMonthKey()+'-'+String(d).padStart(2,'0');
@@ -141,7 +141,7 @@
   window.addEventListener('rafayel:calendar-month',event=>{
     const value=event.detail;
     if(!value||value.month!==calendarMonthKey()||!Array.isArray(value.entries))return;
-    privateMonthCache.delete(value.month);privateMonthCache.set(value.month,value.entries);if(privateMonthCache.size>12)privateMonthCache.delete(privateMonthCache.keys().next().value);
+    privateMonthCache.set(value.month,value.entries);
     selectPrivateMonth(value.month);
     lastDiaryPaint='';showYear();
     id('p3todayAgenda').hidden=true;
@@ -159,7 +159,7 @@
     setText('p3todayAgendaStatus',privateMonthCache.has(month)?'暫時無法更新許願池，保留本次解鎖已載入的行程。':'暫時無法讀取許願池，將自動再試。');showYear();
   });
   window.addEventListener('rafayel:calendar-clear',()=>{
-    privateMonthCache.clear();privateMonth='';privateEvents=[];privateCalendarReady=false;
+    privateMonthCache.clear();privateMonth='';privateEvents=[];privateCalendarReady=false;paintedPrivateMonth='';paintedPrivateEvents=null;
     delete id('p3yearDetails').dataset.privateCalendar;
     id('p3todayAgendaRows').replaceChildren();id('p3todayAgendaStatus').textContent='';id('p3todayAgenda').hidden=true;
     lastDiaryPaint='';showYear();
@@ -186,7 +186,7 @@
     if(sig===lastDiaryPaint)return;lastDiaryPaint=sig;
     setText('p3yearSummary',view.summary);setText('p3journalStatus',journalStatus);setText('p3dateHeading',view.heading);
     const root=id('p3journalRows');root.replaceChildren();
-    const grid=id('p3calendar'),table=id('p3yearTable');grid.replaceChildren();
+    const grid=id('p3calendar'),table=id('p3yearTable');const retainPrivateGrid=privateCalendarReady&&paintedPrivateMonth===privateMonth&&paintedPrivateEvents===privateEvents;if(!retainPrivateGrid){grid.replaceChildren();paintedPrivateMonth=privateCalendarReady?privateMonth:'';paintedPrivateEvents=privateCalendarReady?privateEvents:null;}
     const annual=id('p3annual'),legend=id('p3annualRows'),pie=id('p3annualPie');
     annual.hidden=!view.annual;legend.replaceChildren();pie.replaceChildren();setText('p3annualTotal',view.annualTotal||'');
     if(view.annual){
@@ -207,6 +207,7 @@
     }
     grid.hidden=!view.calendar;table.hidden=!!view.calendar;setText('p3monthTotal',view.monthTotal||'');
     if(view.calendar){
+      if(retainPrivateGrid)return;
       for(const name of ['一','二','三','四','五','六','日']){const h=document.createElement('div');h.className='p3calHead';h.textContent=name;grid.append(h);}
       for(const d of view.calendar){const box=document.createElement(d?'button':'div');box.className='p3calCell';if(d){box.type='button';box.onclick=()=>setText('p3dayDetail',viewYear+' 年 '+viewMonth+' 月 '+d.d+' 日｜'+(d.recorded?'工作 '+calendarTime(d.work)+' · 讀書 '+calendarTime(d.study)+' · 休息 '+calendarTime(d.rest):'尚無紀錄'));if(d.today)box.classList.add('p3calToday');const date=document.createElement('strong');date.textContent=String(d.d);box.append(date);if(d.visited){const dot=document.createElement('i');dot.className='p3calDot';dot.setAttribute('aria-hidden','true');box.append(dot);}const privateView=privateCalendarReady&&privateMonth===calendarMonthKey();if(!privateView&&d.recorded){const group=document.createElement('div');group.className='p3calEntries';for(const [label,minutes] of [['工作',d.work],['讀書',d.study],['休息',d.rest]]){const line=document.createElement('span');line.className='p3calEntry';const name=document.createElement('b');name.textContent=label;const time=document.createElement('span');time.textContent=calendarTime(minutes);line.append(name,time);group.append(line);}box.append(group);const compact=document.createElement('span');compact.className='p3calCompact';compact.textContent=d.visited?'查看':'—';box.append(compact);}else if(!privateView){const dash=document.createElement('span');dash.className='p3calNoData';dash.textContent='—';box.append(dash);}if(privateView){const eventDate=dateKey(d.d),events=privateForDay(eventDate);if(events.length){const list=document.createElement('div');list.className='p3notionCards';for(const e of events)list.append(privateCard(e));box.append(list);}box.onclick=null;box.setAttribute('title',events.map(eventName).join(' · '));}box.setAttribute('aria-label',d.d+' 日'+(d.recorded?('，陪伴 '+(d.visited?'有':'無')+'，讀書 '+d.study+' 分鐘，工作 '+d.work+' 分鐘，休息 '+d.rest+' 分鐘'):'，尚無紀錄'));}else box.classList.add('p3calBlank');grid.append(box);}
       return;
@@ -480,7 +481,7 @@
     const d=delta===0?new Date():new Date(viewYear,viewMonth-1+delta,1);
     const oldYear=viewYear;viewYear=d.getFullYear();viewMonth=d.getMonth()+1;
     if(oldYear!==viewYear){remoteDiary=[];lastJournalRequest=-Infinity;void syncJournal(true,true);}
-    setText('p3dayDetail','選擇日期查看詳細時間。');if(privateCalendarReady)selectPrivateMonth(calendarMonthKey());showYear();window.dispatchEvent(new CustomEvent('rafayel:calendar-select',{detail:{month:calendarMonthKey()}}));
+    setText('p3dayDetail','選擇日期查看詳細時間。');if(privateCalendarReady)selectPrivateMonth(calendarMonthKey());showYear();const cached=privateCalendarReady&&privateMonthCache.has(calendarMonthKey());if(cached)id('p3todayAgenda').hidden=true;window.dispatchEvent(new CustomEvent('rafayel:calendar-select',{detail:{month:calendarMonthKey(),cached}}));
   }
   id('p3journalSync').checked=journalSync;
   id('p3journalSync').onchange=()=>{

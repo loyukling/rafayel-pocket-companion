@@ -343,23 +343,22 @@ test('Shared links and today calendar require the same key; lock removes private
   let calendarReads=0;page.on('request',r=>{if(r.url().includes('/calendar-month?'))calendarReads++});
   await page.locator('#refreshNotion').click();
   await has('#notionState','本分頁已記住金鑰');
-  await page.clock.fastForward(16000);
+  await page.clock.fastForward(180000);
   await has('#notionState','本分頁已記住金鑰');
   assert.equal(calendarReads,0);
   assert.equal(await page.locator('.p3notionChip').count(),2);
   assert.equal(await page.locator('#p3yearDetails').getAttribute('data-private-calendar'),'on');
-  // Visit another month, then return while the new request is deliberately held.
+  // A newly visited month is loaded once, returning to a viewed month makes no new request.
   await page.locator('#p3prev').click();
   await has('#p3calendar','MOCK_PRIVATE_AGENDA');
-  let pending;
-  await page.route(/\/calendar-month\?month=2026-12$/,route=>{if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'}});pending=route;});
+  const readBeforeReturn=calendarReads;
   await page.locator('#p3next').click();
   await has('#p3calendar','MOCK_PRIVATE_AGENDA');
   assert.equal(await page.locator('#p3yearDetails').getAttribute('data-private-calendar'),'on');
   assert.equal(await page.locator('#p3calendar .p3calEntries').count(),0);
   assert.equal(await page.locator('#unlock').isVisible(),false);
+  assert.equal(calendarReads,readBeforeReturn);
   await page.locator('#lockNotion').click();
-  if(pending)await pending.abort().catch(()=>{});
   assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);
   assert.equal(await page.locator('.p3notionChip').count(),0);
   assert.equal(await page.locator('#p3todayAgendaRows li').count(),0);
