@@ -113,7 +113,9 @@
     return series.map(([label,seconds,color])=>{const percent=sum?100*seconds/sum:0;const item={label,seconds,color,percent,start,end:start+percent};start+=percent;return item;});
   }
 
-  let privateMonth='',privateEvents=[],privateCalendarReady=false,privateSelected='';
+  let privateMonth='',privateEvents=[],privateCalendarReady=false;
+  const privateMonthCache=new Map();
+  function selectPrivateMonth(month){privateMonth=month;privateEvents=privateMonthCache.get(month)||[];privateCalendarReady=true;id('p3yearDetails').dataset.privateCalendar='on';lastDiaryPaint='';}
   const calendarMonthKey=()=>String(viewYear)+'-'+String(viewMonth).padStart(2,'0');
   const dateKey=d=>calendarMonthKey()+'-'+String(d).padStart(2,'0');
   const modeNames={studying:'讀書',working:'工作',resting:'休息'};
@@ -139,25 +141,25 @@
   window.addEventListener('rafayel:calendar-month',event=>{
     const value=event.detail;
     if(!value||value.month!==calendarMonthKey()||!Array.isArray(value.entries))return;
-    privateMonth=value.month;privateEvents=value.entries;privateCalendarReady=true;
-    id('p3yearDetails').dataset.privateCalendar='on';
+    privateMonthCache.delete(value.month);privateMonthCache.set(value.month,value.entries);if(privateMonthCache.size>12)privateMonthCache.delete(privateMonthCache.keys().next().value);
+    selectPrivateMonth(value.month);
     lastDiaryPaint='';showYear();
     id('p3todayAgenda').hidden=true;
   });
-  window.addEventListener('rafayel:calendar-loading',()=>{
-    privateMonth='';privateEvents=[];privateCalendarReady=false;privateSelected='';
-    delete id('p3yearDetails').dataset.privateCalendar;
-    id('p3todayAgendaRows').replaceChildren();id('p3todayAgenda').hidden=false;
-    setText('p3todayAgendaStatus','正在同步許願池月曆…');lastDiaryPaint='';showYear();
+  window.addEventListener('rafayel:calendar-loading',event=>{
+    const month=event.detail?.month||calendarMonthKey();if(month!==calendarMonthKey())return;
+    selectPrivateMonth(month);id('p3todayAgendaRows').replaceChildren();
+    id('p3todayAgenda').hidden=privateMonthCache.has(month);
+    setText('p3todayAgendaStatus','正在同步許願池月曆…');showYear();
   });
-  window.addEventListener('rafayel:calendar-error',()=>{
-    privateMonth='';privateEvents=[];privateCalendarReady=false;privateSelected='';
-    delete id('p3yearDetails').dataset.privateCalendar;
-    id('p3todayAgendaRows').replaceChildren();id('p3todayAgenda').hidden=false;
-    setText('p3todayAgendaStatus','暫時無法讀取許願池，請重新整理 Notion。');lastDiaryPaint='';showYear();
+  window.addEventListener('rafayel:calendar-error',event=>{
+    const month=event.detail?.month||calendarMonthKey();if(month!==calendarMonthKey())return;
+    selectPrivateMonth(month);id('p3todayAgendaRows').replaceChildren();
+    id('p3todayAgenda').hidden=false;
+    setText('p3todayAgendaStatus',privateMonthCache.has(month)?'暫時無法更新許願池，保留本次解鎖已載入的行程。':'暫時無法讀取許願池，將自動再試。');showYear();
   });
   window.addEventListener('rafayel:calendar-clear',()=>{
-    privateMonth='';privateEvents=[];privateCalendarReady=false;privateSelected='';
+    privateMonthCache.clear();privateMonth='';privateEvents=[];privateCalendarReady=false;
     delete id('p3yearDetails').dataset.privateCalendar;
     id('p3todayAgendaRows').replaceChildren();id('p3todayAgendaStatus').textContent='';id('p3todayAgenda').hidden=true;
     lastDiaryPaint='';showYear();
@@ -478,7 +480,7 @@
     const d=delta===0?new Date():new Date(viewYear,viewMonth-1+delta,1);
     const oldYear=viewYear;viewYear=d.getFullYear();viewMonth=d.getMonth()+1;
     if(oldYear!==viewYear){remoteDiary=[];lastJournalRequest=-Infinity;void syncJournal(true,true);}
-    setText('p3dayDetail','選擇日期查看詳細時間。');showYear();window.dispatchEvent(new CustomEvent('rafayel:calendar-select',{detail:{month:calendarMonthKey()}}));
+    setText('p3dayDetail','選擇日期查看詳細時間。');if(privateCalendarReady)selectPrivateMonth(calendarMonthKey());showYear();window.dispatchEvent(new CustomEvent('rafayel:calendar-select',{detail:{month:calendarMonthKey()}}));
   }
   id('p3journalSync').checked=journalSync;
   id('p3journalSync').onchange=()=>{

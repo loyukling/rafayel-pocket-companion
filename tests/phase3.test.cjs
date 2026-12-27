@@ -128,8 +128,10 @@ test('confirmed PATCH and automatic refresh celebrate only observed transitions'
 });
 test('failed sync is marked stale, 401/403 and manual lock clear session and Notion context', async ({ page, has, login, refresh, setStatus }) => {
   await login();
+  await has('#p3calendar','MOCK_PRIVATE_AGENDA');
   setStatus(500); await refresh();
   await has('#notionState', '同步失敗');
+  assert.equal(await page.locator('#p3yearDetails').getAttribute('data-private-calendar'),'on');
   assert.equal(await page.locator('#liveTasks input').count(), 0);
   assert.equal(await page.evaluate(k => sessionStorage.getItem(k), key), fakeKey);
   setStatus(200); await refresh(); await has('#notionState', '已完成 1 / 2');
@@ -326,7 +328,18 @@ test('Shared links and today calendar require the same key; lock removes private
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     assert(await page.locator('.p3notionText').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1)));
   }
+  // Visit another month, then return while the new request is deliberately held.
+  await page.locator('#p3prev').click();
+  await has('#p3calendar','MOCK_PRIVATE_AGENDA');
+  let pending;
+  await page.route('**/calendar-month?month=2026-12',route=>{pending=route;});
+  await page.locator('#p3next').click();
+  await has('#p3calendar','MOCK_PRIVATE_AGENDA');
+  assert.equal(await page.locator('#p3yearDetails').getAttribute('data-private-calendar'),'on');
+  assert.equal(await page.locator('#p3calendar .p3calEntries').count(),0);
+  assert.equal(await page.locator('#unlock').isVisible(),false);
   await page.locator('#lockNotion').click();
+  if(pending)await pending.abort().catch(()=>{});
   assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);
   assert.equal(await page.locator('.p3notionChip').count(),0);
   assert.equal(await page.locator('#p3todayAgendaRows li').count(),0);

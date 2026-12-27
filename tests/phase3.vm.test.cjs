@@ -663,6 +663,12 @@ test('Private calendar and shared links load only after the same key; lock purge
   app.id('dotUrl').value='https://chatgpt.com/dots/new-shared';
   app.id('dotUrl').dispatchEvent({type:'input'});app.id('dotUrl').dispatchEvent({type:'change'});
   await app.flush();assert.equal(app.data.links.dot,'https://chatgpt.com/dots/new-shared');
+  app.id('p3prev').onclick();await app.flush();
+  assert.equal(app.id('p3yearDetails').dataset.privateCalendar,'on');
+  assert.equal(collect(app.id('p3calendar'),'p3calEntries').length,0);
+  app.id('p3next').onclick();await app.flush();
+  assert.equal(app.id('p3yearDetails').dataset.privateCalendar,'on');
+  assert.ok(collect(app.id('p3calendar'),'p3notionText').some(el=>el.textContent==='MOCK_PRIVATE_AGENDA'));
   app.id('lockNotion').onclick();await app.flush();
   assert.equal(app.id('p3todayAgenda').hidden,true);
   assert.equal(app.id('p3todayAgendaRows').children.length,0);
