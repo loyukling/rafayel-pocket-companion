@@ -272,25 +272,13 @@ test('annual pie keeps a 4.3% rest label inside the circle at all viewport sizes
     assert(inside,'pie labels must be inside the circle at '+width+'px');
   }
 });
-test('Spotify link is discreet, opens playlist externally and does not affect mini mode',async({page})=>{
-  const button=page.locator('#musicToggle');
-  assert.equal(await button.getAttribute('href'),'https://open.spotify.com/playlist/6KaW5YgXF9Pro6G2PbABbM');
-  assert.equal(await button.getAttribute('data-app-uri'),'spotify:playlist:6KaW5YgXF9Pro6G2PbABbM');
-  assert.equal(await button.getAttribute('target'),'_blank');
-  assert.equal(await button.getAttribute('rel'),'noopener noreferrer');
-  assert.equal(await button.isEnabled(),true);
-  for(const width of [320,390,768,1440]){
-    await page.setViewportSize({width,height:840});
-    const box=await button.boundingBox();assert(box);
-    assert.equal(box.width,15);assert.equal(box.height,15);
-    const icon=await button.locator('svg').boundingBox();assert(icon);
-    assert.equal(icon.width,11);assert.equal(icon.height,11);
-    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  }
-  await page.locator('#p6mini').click();
-  assert.equal(await button.isVisible(),false);
-  await page.locator('#p6mini').click();
-  assert.equal(await button.isVisible(),true);
+test('Portrait double click opens the selected Spotify app URI; no visible music icon',async({page})=>{
+  assert.equal(await page.locator('#musicToggle').count(),0);
+  await page.evaluate(()=>window.addEventListener('rafayel:spotify-open',e=>{window.__spotifyOpened=e.detail.uri}));
+  const portrait=page.locator('#p6portrait');
+  await portrait.click();assert.equal(await page.evaluate(()=>window.__spotifyOpened||null),null);
+  await page.clock.fastForward(600);
+  await portrait.dblclick();assert.equal(await page.evaluate(()=>window.__spotifyOpened),'spotify:playlist:6KaW5YgXF9Pro6G2PbABbM');
   assert.equal(await page.locator('iframe[src*="spotify"], audio').count(),0);
 });
 test('Individual link paste persists across app reload and compact viewport stays full', async ({page})=>{

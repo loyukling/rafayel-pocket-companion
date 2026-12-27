@@ -15,7 +15,7 @@ A personal ocean-blue and lavender companion with Traditional Chinese dialogue, 
 - Shortened and aligned the chat and call controls without changing their destinations.
 - Kept small annual pie-chart labels inside the circle; unified dark-blue text and preserved the three time categories.
 - Focus and rest completion counters reset at local midnight, without interrupting an active countdown or clearing the annual journal.
-- Added a discreet 15 × 15 px Spotify logo shortcut in the full companion's upper-right corner. It opens the selected playlist in Spotify, without an embedded player, automatic playback or audio capture. Mini mode is unchanged.
+- Portrait double-tap opens the original Spotify playlist in the installed app; no separate icon or embedded audio.
 - Upgraded checkout and setup-node to v6 (Node.js 24 action runtime), keeping Node.js 22 for regression tests. Deployment and regression tests passed; the Spotify shortcut was confirmed on the user's desktop PWA.
 
 No new paid APIs, embedded audio, or new 2.0 features.
@@ -38,7 +38,7 @@ No new paid APIs, embedded audio, or new 2.0 features.
 | Scrapbook | Local legacy book remains separate; after verified unlock, opt-in `/memory` reads the authoritative shared book, writes visit/badge updates with server epoch. Server uses Singapore date. Local history is not silently merged or uploaded. |
 | Companion | Traditional Chinese text, fixed personality, recovery mode (page-only), optional on-device model for selected context classifications; deterministic fallback. No free-text draft or automatic Dot conversation transmission. |
 | Chat and call | Configure the private Dot URL locally; chat opens validated HTTPS destination. iOS/iPadOS call uses the Shortcut named `Call 傲嬌碎嘴魚`. |
-| Spotify | Discreet 15 × 15 px logo link prefers the installed Spotify app via the playlist URI on a normal click. Ctrl/Cmd-click or the link's context menu retains the HTTPS playlist fallback. The OS/browser can prompt for permission to open external apps; no embedded audio, automatic playback or Spotify login within the companion. Desktop app opening was confirmed by the owner on 27 Dec 2026; design is finalized (no further Spotify changes planned). |
+| Spotify | A quick double tap on the portrait opens the original playlist in the installed Spotify app; single tap retains the original companion response. No separate Spotify icon, embedded player, automatic playback or login.|
 | Mini and PWA | Compact portrait/focus view, system reduced-motion preference, static-only cache and install instructions. |
 
 GitHub Pages → authenticated HTTPS requests → Cloudflare Worker → Notion. The frontend includes no Notion integration token. Never put credentials or personal Notion page IDs in the public repository.

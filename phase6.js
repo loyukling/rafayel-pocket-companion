@@ -80,8 +80,10 @@
     const button=id(name); if (button) button.onclick=()=>{ activity(); speak(kind); };
   }
   reduced?.addEventListener?.('change',settings);
-  portrait.onclick=()=>{
+  let previousPortraitTap=-Infinity;
+  portrait.onclick=event=>{
     activity();
+    if(event&&event.detail>0){const now=Date.now();if(now-previousPortraitTap>=0&&now-previousPortraitTap<=420){previousPortraitTap=-Infinity;event.preventDefault();const uri='spotify:playlist:6KaW5YgXF9Pro6G2PbABbM';window.dispatchEvent(new CustomEvent('rafayel:spotify-open',{detail:{uri}}));location.href=uri;return;}previousPortraitTap=now;}
     // The portrait responds immediately with the tap effect, independent of AI availability.
     if (document.body.dataset.p6Motion==='on') {
       portrait.classList.remove('p6-tapped');
