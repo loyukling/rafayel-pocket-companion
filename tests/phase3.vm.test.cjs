@@ -103,7 +103,7 @@ function setup(shared = {}) {
       assert.equal(opts.credentials, 'omit'); assert.equal(opts.cache, 'no-store');
       assert.equal(opts.headers.Authorization, 'Bearer ' + KEY);
       if (data.status !== 200) return { status: data.status, ok: false, json: async () => ({ success: false, error: 'test error' }) };
-      if (_url.endsWith('/mood-log')) {if(!opts.method||opts.method==='GET')return {status:200,ok:true,json:async()=>({success:true,available:true})};const x=JSON.parse(opts.body);assert.deepEqual(Object.keys(x).sort(),['mood','recordId']);data.moods ||= [];if(!data.moods.some(m=>m.recordId===x.recordId))data.moods.push(x);return {status:200,ok:true,json:async()=>({success:true,created:true,frequentStress:x.mood==='stress'&&data.frequentStress===true})};}
+      if (_url.endsWith('/mood-log')) {if(!opts.method||opts.method==='GET'){const date=new Date(data.now+8*3600000).toISOString().slice(0,10);return {status:200,ok:true,json:async()=>({success:true,available:true,date,mood:data.moods?.find(m=>m.date===date)?.mood||null})};}const x=JSON.parse(opts.body);assert.deepEqual(Object.keys(x).sort(),['mood','recordId']);data.moods ||= [];const date=new Date(data.now+8*3600000).toISOString().slice(0,10),idx=data.moods.findIndex(m=>m.date===date);if(idx>=0)data.moods[idx]={...x,date};else data.moods.push({...x,date});return {status:200,ok:true,json:async()=>({success:true,created:idx<0,date,mood:x.mood,frequentStress:x.mood==='stress'&&data.frequentStress===true})};}
       if (_url.endsWith('/personal-links')) {
         data.links ||= {notion:'https://app.notion.com/p/mock-shared',dot:'https://chatgpt.com/dots/mock-shared'};
         if(opts.method==='PATCH'){const x=JSON.parse(opts.body);data.links[x.field]=x.url}
@@ -582,8 +582,8 @@ test('Phase 4 privacy notice is nested inside collapsed personal settings', () =
   const source = fs.readFileSync(path.join(__dirname,'../phase4.js'),'utf8');
   const details = source.match(/<details><summary>個人陪伴設定與記憶<\/summary>[\s\S]*?<\/details>/)?.[0];
   assert(details);
-  assert.match(details, /id="p4privacyNotice"[\s\S]*復原模式預設僅暫存於本頁/);
-  assert.equal((source.match(/復原模式預設僅暫存於本頁/g)||[]).length, 1);
+  assert.match(details, /id="p4privacyNotice"[\s\S]*復原模式僅暫存於本頁/);
+  assert.equal((source.match(/復原模式僅暫存於本頁/g)||[]).length, 1);
 });
 
 
@@ -791,3 +791,5 @@ test('Private companion greeting and response vary by local time and on same-tab
  test('Explicit private mood logging requires verified unlock and a deliberate click',async()=>{let app=setup();app.id('p4moodChoice').value='stress';app.id('p4moodChoice').onchange();assert.equal(app.id('p4moodSave').disabled,true);assert(!app.data.moods);await app.login();app.id('p4moodChoice').value='skip';app.id('p4moodChoice').onchange();assert(!app.data.moods);await app.id('p4moodSave').onclick();assert.equal(app.data.moods.length,1);assert.equal(app.data.moods[0].mood,'skip');assert.equal(app.id('p4moodSave').disabled,true);app.id('p4moodChoice').value='';app.id('p4moodChoice').onchange();assert.equal(app.data.moods.length,1);app.id('lockNotion').onclick();assert.equal(app.id('p4moodChoice').value,'');assert.equal(app.id('p4moodSave').disabled,true);});
 
  test('Stress guidance appears only for confirmed repeated-stress patterns',async()=>{let app=setup();await app.login();app.id('p4moodChoice').value='stress';app.id('p4moodChoice').onchange();assert.equal(app.id('p4moodAdvice').hidden,true);assert.equal(app.id('p4moodAdvice').textContent,'');app.data.frequentStress=true;await app.id('p4moodSave').onclick();assert.match(app.id('p4moodAdvice').textContent,/反覆記下壓力/);app.id('lockNotion').onclick();assert.equal(app.id('p4moodAdvice').hidden,true);});
+
+ test('Daily mood saves replace same-day entry and restore saved selection only after unlock',async()=>{const app=setup();await app.login();app.id('p4moodChoice').value='normal';app.id('p4moodChoice').onchange();await app.id('p4moodSave').onclick();app.id('p4moodChoice').value='good';app.id('p4moodChoice').onchange();await app.id('p4moodSave').onclick();assert.equal(app.data.moods.length,1);assert.equal(app.data.moods[0].mood,'good');const next=app.reload();await next.flush();assert.equal(next.id('p4moodChoice').value,'good');next.id('lockNotion').onclick();assert.equal(next.id('p4moodChoice').value,'');await next.advance(24*3600000);await next.login();next.id('p4moodChoice').value='tired';next.id('p4moodChoice').onchange();await next.id('p4moodSave').onclick();assert.equal(app.data.moods.length,2);});
