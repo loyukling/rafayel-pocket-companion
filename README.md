@@ -20,6 +20,12 @@ A personal ocean-blue and lavender companion with Traditional Chinese dialogue, 
 
 No new paid APIs, embedded audio, or new 2.0 features.
 
+## Latest integration (2026-12-27)
+
+- The same Companion Key unlocks both existing live tasks and the read-only Wish Pool calendar. Monthly event names and original card icons appear directly in the calendar cells; sign-out removes them and restores the local three-line journal. No focus-session entries are written to the calendar.
+- Shared personal links are retrieved from a private authenticated backend after unlock; link inputs are saved independently and collapsed by default. No private URLs or secrets are published in source. The session key is unchanged.
+- The layout retains all calendar cards on small phone, tablet portrait/landscape and desktop widths, with wrapping titles, vertically growing rows and no automatic mini mode. Browser viewport simulations passed; actual device verification remains a separate acceptance step.
+
 ## Features and architecture
 
 | Feature | Behaviour |

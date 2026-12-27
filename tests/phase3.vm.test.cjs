@@ -100,6 +100,15 @@ function setup(shared = {}) {
       assert.equal(opts.credentials, 'omit'); assert.equal(opts.cache, 'no-store');
       assert.equal(opts.headers.Authorization, 'Bearer ' + KEY);
       if (data.status !== 200) return { status: data.status, ok: false, json: async () => ({ success: false, error: 'test error' }) };
+      if (_url.endsWith('/personal-links')) {
+        data.links ||= {notion:'https://app.notion.com/p/mock-shared',dot:'https://chatgpt.com/dots/mock-shared'};
+        if(opts.method==='PATCH'){const x=JSON.parse(opts.body);data.links[x.field]=x.url}
+        return {status:200,ok:true,json:async()=>({success:true,links:{...data.links}})};
+      }
+      if (_url.includes('/calendar-month?month=')) {
+        const month=new URL(_url).searchParams.get('month');
+        return {status:200,ok:true,json:async()=>({success:true,month,entries:[{name:'MOCK_PRIVATE_AGENDA',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['work'],icon:{kind:'emoji',value:'🩵'}},{name:'Working',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['working'],icon:null}]})};
+      }
       if (_url.includes('/memory')) {
         data.book ||= {days:0,lastDay:'',badges:0,epoch:0};
         if(opts.method==='PATCH') {
@@ -636,3 +645,27 @@ test('Personal links restore independently after navigating away; invalid and bl
   assert.equal(app.data.local.has('rafayelNotionUrl'),false);
   assert.equal(app.data.local.has('rafayelDotUrl'),false);
 });
+
+test('Private calendar and shared links load only after the same key; lock purges agenda and prevents new reads', async()=>{
+  let app=setup();
+  assert.equal(app.id('p3todayAgenda').hidden,true);
+  assert.equal(app.data.requests.filter(r=>r.url.includes('/calendar-month')).length,0);
+  await app.login();await app.flush();
+  assert.equal(app.id('p3todayAgenda').hidden,true);
+  function collect(node, cls){return [...(node.className===cls?[node]:[]),...node.children.flatMap(child=>collect(child,cls))]}
+  const grid=app.id('p3calendar');const cards=collect(grid,'p3notionText').map(x=>x.textContent);
+  assert.ok(cards.includes('MOCK_PRIVATE_AGENDA'));assert.ok(cards.includes('工作'));
+  assert.equal(collect(grid,'p3calEntries').length,0);
+  assert.equal(app.id('notionUrl').value,'https://app.notion.com/p/mock-shared');
+  assert.equal(app.id('dotUrl').value,'https://chatgpt.com/dots/mock-shared');
+  assert.equal(app.id('linkSettings').open,false);
+  assert.equal([...app.data.local.values()].some(v=>v.includes('MOCK_PRIVATE_AGENDA')),false);
+  app.id('dotUrl').value='https://chatgpt.com/dots/new-shared';
+  app.id('dotUrl').dispatchEvent({type:'input'});app.id('dotUrl').dispatchEvent({type:'change'});
+  await app.flush();assert.equal(app.data.links.dot,'https://chatgpt.com/dots/new-shared');
+  app.id('lockNotion').onclick();await app.flush();
+  assert.equal(app.id('p3todayAgenda').hidden,true);
+  assert.equal(app.id('p3todayAgendaRows').children.length,0);
+  const prior=app.data.requests.length;await app.advance(180000);assert.equal(app.data.requests.length,prior);
+});
+
