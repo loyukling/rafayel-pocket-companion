@@ -10,18 +10,27 @@ A personal ocean-blue and lavender companion with Traditional Chinese dialogue, 
 - **v1.0.2 — Refinement:** responsive calendar details and month navigation, year-round annual report, selected focus mode, separate rest counts, consistent initial greeting, iOS Shortcut call link.
 - **v1.0.3 — Maintenance:** explicit journal sync toggle, shell cache version, quieter background processing, CI and updated documentation.
 
-No new paid APIs, audio, or new 2.0 features.
+### v1.0.3 refinement — 27 December 2026
+
+- Shortened and aligned the chat and call controls without changing their destinations.
+- Kept small annual pie-chart labels inside the circle; unified dark-blue text and preserved the three time categories.
+- Focus and rest completion counters reset at local midnight, without interrupting an active countdown or clearing the annual journal.
+- Added a discreet 15 × 15 px Spotify logo shortcut in the full companion's upper-right corner. It opens the selected playlist in Spotify, without an embedded player, automatic playback or audio capture. Mini mode is unchanged.
+- Upgraded checkout and setup-node to v6 (Node.js 24 action runtime), keeping Node.js 22 for regression tests. Deployment and regression tests passed; the Spotify shortcut was confirmed on the user's desktop PWA.
+
+No new paid APIs, embedded audio, or new 2.0 features.
 
 ## Features and architecture
 
 | Feature | Behaviour |
 |---|---|
 | Notion tasks | Authenticated GET/PATCH via Cloudflare Worker, refresh every 15 seconds while visible, lock clears private task display and tab key. |
-| Focus | 25-minute work/study, 5-minute rest; pause/resume and separate focus/rest completion counts. Active countdown does not survive a full reload. |
+| Focus | 25-minute work/study, 5-minute rest; pause/resume and separate **daily** completion counts reset at local midnight. An active countdown continues across midnight but does not survive a full reload. |
 | Journal | Local daily numeric records, optional Notion sync via `/journal`, month navigation and annual time distribution. Concurrent device timing may overlap. |
 | Scrapbook | Local legacy book remains separate; after verified unlock, opt-in `/memory` reads the authoritative shared book, writes visit/badge updates with server epoch. Server uses Singapore date. Local history is not silently merged or uploaded. |
 | Companion | Traditional Chinese text, fixed personality, recovery mode (page-only), optional on-device model for selected context classifications; deterministic fallback. No free-text draft or automatic Dot conversation transmission. |
 | Chat and call | Configure the private Dot URL locally; chat opens validated HTTPS destination. iOS/iPadOS call uses the Shortcut named `Call 傲嬌碎嘴魚`. |
+| Spotify | Discreet 15 × 15 px logo link opens the selected playlist in a separate Spotify tab or app; no embedded audio, automatic playback or Spotify login within the companion. |
 | Mini and PWA | Compact portrait/focus view, system reduced-motion preference, static-only cache and install instructions. |
 
 GitHub Pages → authenticated HTTPS requests → Cloudflare Worker → Notion. The frontend includes no Notion integration token. Never put credentials or personal Notion page IDs in the public repository.
