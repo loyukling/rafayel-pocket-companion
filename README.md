@@ -4,13 +4,13 @@ A personal ocean-blue and lavender companion with Traditional Chinese dialogue, 
 
 [Open Rafayel Pocket Companion](https://loyukling.github.io/rafayel-pocket-companion/)
 
-## Current release — v1.0.3
+## Version 1.0
 
-- **v1.0.1 — Reliability:** reconnected the existing, authenticated `/memory` route, separate local and shared scrapbook clearing, request timeouts, updated regression tests.
-- **v1.0.2 — Refinement:** responsive calendar details and month navigation, year-round annual report, selected focus mode, separate rest counts, consistent initial greeting, iOS Shortcut call link.
-- **v1.0.3 — Maintenance:** explicit journal sync toggle, shell cache version, quieter background processing, CI and updated documentation.
+- **Reliability:** reconnected the existing, authenticated `/memory` route, separate local and shared scrapbook clearing, request timeouts, updated regression tests.
+- **Refinement:** responsive calendar details and month navigation, year-round annual report, selected focus mode, separate rest counts, consistent initial greeting, iOS Shortcut call link.
+- **Maintenance:** explicit journal sync toggle, shell cache version, quieter background processing, CI and updated documentation.
 
-### v1.0.3 refinement — 27 December 2026
+### Refinements — 27 December 2026
 
 - Shortened and aligned the chat and call controls without changing their destinations.
 - Kept small annual pie-chart labels inside the circle; unified dark-blue text and preserved the three time categories.
@@ -18,7 +18,7 @@ A personal ocean-blue and lavender companion with Traditional Chinese dialogue, 
 - Portrait double-tap opens the original Spotify playlist in the installed app; no separate icon or embedded audio.
 - Upgraded checkout and setup-node to v6 (Node.js 24 action runtime), keeping Node.js 22 for regression tests. The app-first Spotify link was confirmed on the user's desktop PWA before the gesture change. The new portrait gesture passed browser regression tests and the user confirmed desktop double-tap, matched panels, and locked/unlocked and expanded states on 27 December 2026. Phone and tablet acceptance remains separate.
 
-No new paid APIs, embedded audio, or new 2.0 features.
+No new paid APIs or embedded audio. Version 2.0 is reserved for future major capabilities, including optional Discord integration; the Version 1.0 experience remains the stable everyday companion.
 
 ## Latest integration (2026-12-27)
 

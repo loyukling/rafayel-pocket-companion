@@ -200,7 +200,7 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   assert.equal(await page.locator('#p4privacyNotice').isVisible(),true);
   assert.equal(await page.locator('#p4style').textContent(),'傲嬌碎嘴魚');
   assert.equal(await page.locator('select:not(#weekDay)').count(),0);
-  assert.equal(await page.locator('#weekAdd').isVisible(),false);
+  assert.equal(await page.locator('#weekAdd').isVisible(),true);
   assert.equal(await page.locator('#p4routine-study').count(),0);
   assert.equal(await page.locator('#p4routine').getAttribute('data-mode'),'rest');
   assert.equal(await page.locator('#p4talk').count(),0);
