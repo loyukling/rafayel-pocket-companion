@@ -280,5 +280,26 @@ test('Spotify link is discreet, opens playlist externally and does not affect mi
   assert.equal(await button.isVisible(),true);
   assert.equal(await page.locator('iframe[src*="spotify"], audio').count(),0);
 });
+test('Individual link paste persists across app reload and compact viewport stays full', async ({page})=>{
+  await page.setViewportSize({width:768,height:450});
+  assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
+  await page.locator('#linkSettings').evaluate(el=>el.open=true);
+  const notion='https://app.notion.com/example-page';
+  const dot='https://chatgpt.com/dots/example-dot';
+  await page.locator('#notionUrl').fill(notion);
+  await page.reload();
+  assert.equal(await page.locator('#notionUrl').inputValue(),notion);
+  await page.locator('#dotUrl').fill(dot);
+  await page.reload();
+  assert.equal(await page.locator('#notionUrl').inputValue(),notion);
+  assert.equal(await page.locator('#dotUrl').inputValue(),dot);
+  await page.setViewportSize({width:1024,height:768});
+  await page.setViewportSize({width:390,height:400});
+  assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
+  await page.locator('#p6mini').click();
+  assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'on');
+  await page.locator('#p6mini').click();
+  assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
+});
 main().catch(error => { console.error(error); process.exitCode = 1; });
 

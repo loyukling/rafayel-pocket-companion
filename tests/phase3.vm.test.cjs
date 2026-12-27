@@ -608,3 +608,31 @@ test('undated legacy counters do not become today’s totals',()=>{
   app.data.local.set(STATS,JSON.stringify({date:'2026-12-24',sessions:19}));
   assert.match(app.reload().id('stats').textContent,/專注時段：0 · 休息時段：0/);
 });
+
+test('Personal links restore independently after navigating away; invalid and blank edits preserve prior values',()=>{
+  let app=setup();
+  const notion='https://app.notion.com/example-page';
+  const dot='https://chatgpt.com/dots/example-dot';
+  app.id('notionUrl').value=notion;
+  app.id('notionUrl').dispatchEvent({type:'input'});
+  assert.equal(app.data.local.get('rafayelNotionUrl'),notion);
+  assert.equal(app.id('notionLink').href,notion);
+  app=app.reload();
+  assert.equal(app.id('notionUrl').value,notion);
+  app.id('dotUrl').value=dot;
+  app.id('dotUrl').dispatchEvent({type:'input'});
+  app=app.reload();
+  assert.equal(app.id('dotUrl').value,dot);
+  assert.equal(app.id('notionUrl').value,notion);
+  app.id('notionUrl').value='https://evil.invalid/notion';
+  app.id('notionUrl').dispatchEvent({type:'input'});
+  assert.equal(app.data.local.get('rafayelNotionUrl'),notion);
+  app.id('notionUrl').value='';
+  app.id('notionUrl').dispatchEvent({type:'input'});
+  assert.equal(app.data.local.get('rafayelNotionUrl'),notion);
+  app.id('linkForm').onsubmit({preventDefault(){}});
+  assert.equal(app.data.local.get('rafayelNotionUrl'),notion);
+  app.id('clearLinks').onclick();
+  assert.equal(app.data.local.has('rafayelNotionUrl'),false);
+  assert.equal(app.data.local.has('rafayelDotUrl'),false);
+});
