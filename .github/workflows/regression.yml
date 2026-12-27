@@ -17,3 +17,22 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: npx playwright install --with-deps chromium
       - run: node tests/phase3.test.cjs
+        if: ${{ !startsWith(github.ref, 'refs/heads/maintenance/calendar-preview') }}
+
+      - name: Prepare synthetic preview art
+        if: startsWith(github.ref, 'refs/heads/maintenance/calendar-preview')
+        run: |
+          mkdir -p preview-assets
+          curl -fL --retry 2 --max-time 90 'https://patchwiki.biligame.com/images/lysk/5/5f/pji28ke0qseg72xncg9zh2ejaygiccu.png' -o preview-assets/studying.png
+          curl -fL --retry 2 --max-time 90 'https://patchwiki.biligame.com/images/lysk/d/dc/mk11yx05tud3uij4b9h3blbqbzwbjjx.png' -o preview-assets/working.png
+          curl -fL --retry 2 --max-time 90 'https://patchwiki.biligame.com/images/lysk/a/a8/7x3r929oq7ctxwtgbkx24qnzxn8312x.png' -o preview-assets/resting.png
+      - name: Render synthetic preview
+        if: startsWith(github.ref, 'refs/heads/maintenance/calendar-preview')
+        run: COMPANION_PREVIEW=1 node tests/phase3.test.cjs
+      - name: Upload preview images
+        if: startsWith(github.ref, 'refs/heads/maintenance/calendar-preview')
+        uses: actions/upload-artifact@v7
+        with:
+          name: calendar-preview
+          path: preview-output/
+          retention-days: 3

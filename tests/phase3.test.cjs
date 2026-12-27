@@ -44,6 +44,13 @@ async function main() {
         requests++;
         assert.equal(request.headers().authorization, 'Bearer ' + fakeKey);
         if (status !== 200) return route.fulfill({ status, headers, json: { success: false, error: 'mock error' } });
+        if(request.url().endsWith('/personal-links')){
+          return route.fulfill({headers,json:{success:true,links:{notion:'https://app.notion.com/p/mock-shared',dot:'https://chatgpt.com/dots/mock-shared'}}});
+        }
+        if(request.url().includes('/calendar-month?month=')){
+          const month=new URL(request.url()).searchParams.get('month');
+          return route.fulfill({headers,json:{success:true,month,entries:[{name:'MOCK_PRIVATE_AGENDA',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['work'],icon:{kind:'emoji',value:'🩵'}},{name:'Working',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['working'],icon:null}]}});
+        }
         if(request.url().includes('/memory')){
           if(request.method()==='PATCH'){const x=request.postDataJSON();if(x.epoch!==book.epoch)return route.fulfill({status:409,headers,json:{success:false}});if(x.action==='reset')book={days:0,lastDay:'',badges:0,epoch:book.epoch+1};else{book.days=1;book.lastDay='2026-12-25';book.badges|=x.badge;}}
           return route.fulfill({headers,json:{success:true,scrapbook:book}});
@@ -300,6 +307,57 @@ test('Individual link paste persists across app reload and compact viewport stay
   assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'on');
   await page.locator('#p6mini').click();
   assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
+});
+test('Shared links and today calendar require the same key; lock removes private schedule',async({page,has,login})=>{
+  assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);
+  await login();await has('#p3todayAgendaRows','MOCK_PRIVATE_AGENDA');
+  assert.equal(await page.locator('#p3todayAgenda').isVisible(),true);
+  assert.equal(await page.locator('#notionUrl').inputValue(),'https://app.notion.com/p/mock-shared');
+  assert.equal(await page.locator('#dotUrl').inputValue(),'https://chatgpt.com/dots/mock-shared');
+  assert.equal(await page.locator('#linkSettings').evaluate(e=>e.open),false);
+  await page.locator('#lockNotion').click();
+  assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);
+  assert.equal(await page.locator('#p3todayAgendaRows li').count(),0);
+  assert.equal(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('MOCK_PRIVATE_AGENDA'))),false);
+});
+test('PREVIEW: locked and unlocked calendar with synthetic cards',async({page,has,login})=>{
+  if(process.env.COMPANION_PREVIEW!=='1')return;
+  const out=path.join(root,'preview-output');fs.mkdirSync(out,{recursive:true});
+  await page.route('https://preview.invalid/**',route=>{
+    const name=new URL(route.request().url()).pathname.slice(1);
+    if(!['studying.png','working.png','resting.png'].includes(name))return route.abort();
+    return route.fulfill({path:path.join(root,'preview-assets',name),contentType:'image/png'});
+  });
+  await page.setViewportSize({width:1500,height:1000});
+  const start=page.getByRole('button',{name:'開始',exact:true});
+  await page.locator('#focus-work').click();await start.click();await page.clock.fastForward(25*60*1000+300);
+  await page.locator('#focus-rest').click();await start.click();await page.clock.fastForward(5*60*1000+300);
+  await page.locator('#p3yearDetails').screenshot({path:path.join(out,'01-locked.png'),animations:'disabled'});
+  await login();await has('#p3todayAgendaRows','MOCK_PRIVATE_AGENDA');
+  await page.evaluate(()=>{
+    const month='2026-12',card=(day,name,tag,icon)=>({name,first:month+'-'+String(day).padStart(2,'0'),last:month+'-'+String(day).padStart(2,'0'),start:month+'-'+String(day).padStart(2,'0'),end:null,tags:[tag],icon:icon?{kind:'image',value:'https://preview.invalid/'+icon+'.png'}:{kind:'emoji',value:'🩵'}});
+    window.dispatchEvent(new CustomEvent('rafayel:calendar-month',{detail:{month,entries:[
+      card(4,'Ballet Beautiful（示範）','Ballet Beautiful','studying'),
+      card(12,'Skincare（示範）','Self Care','resting'),
+      card(18,'Work（原行程示範）','work','working'),
+      card(22,'課程複習（示範）','School','studying'),
+      card(25,'Working','working','working'),
+      card(25,'Resting','resting','resting'),
+      card(25,'Ballet Beautiful（示範）','Ballet Beautiful','studying'),
+      card(28,'展覽（示範）','Leisure','resting'),
+      card(30,'Studying','studying','studying')
+    ]}}));
+    const status=document.getElementById('p3todayAgendaStatus');status.textContent+='（僅示範資料，非正式行程）';
+  });
+  await page.locator('.p3notionIcon').first().waitFor({state:'visible'});
+  await page.locator('.p3notionIcon').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode().catch(()=>{})))});
+  await page.locator('#p3yearDetails').screenshot({path:path.join(out,'02-unlocked-calendar.png'),animations:'disabled'});
+  await page.locator('#liveTasks').locator('..').screenshot({path:path.join(out,'03-unlocked-tasks.png'),animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#p3yearDetails').screenshot({path:path.join(out,'04-phone-calendar.png'),animations:'disabled'});
+  await page.locator('#lockNotion').click();
+  assert.equal(await page.locator('.p3notionChip').count(),0);
+  assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);
 });
 main().catch(error => { console.error(error); process.exitCode = 1; });
 
