@@ -311,6 +311,17 @@ test('Individual link paste persists across app reload and compact viewport stay
   await page.locator('#p6mini').click();
   assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
 });
+test('Initial unlock reveals calendar and tasks together after delayed month response',async({page,has})=>{
+  let respond;await page.route(/\/calendar-month\?month=2026-12$/,route=>{if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'}});respond=route;});
+  await page.locator('#companionKey').fill(fakeKey);await page.locator('#unlock button').click();
+  await page.waitForFunction(()=>document.querySelector('#notionState').textContent.includes('同步中'));
+  for(let i=0;i<30&&!respond;i++)await new Promise(r=>setTimeout(r,30));
+  assert.ok(respond);assert.equal(await page.locator('#liveTasks label').count(),0);
+  assert.equal(await page.locator('#p3yearDetails').getAttribute('data-private-calendar'),null);
+  await respond.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{success:true,month:'2026-12',entries:[{name:'PRIVATE_BARRIER',first:'2026-12-25',last:'2026-12-25',start:'2026-12-25',end:null,tags:['work'],icon:null}]}});
+  await has('#p3calendar','PRIVATE_BARRIER');assert.equal(await page.locator('#liveTasks label').count(),2);
+  assert.equal(await page.locator('#p3yearDetails').getAttribute('data-private-calendar'),'on');
+});
 test('Shared links and today calendar require the same key; lock removes private schedule',async({page,has,login})=>{
   assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);
   await login();await has('#p3calendar','MOCK_PRIVATE_AGENDA');
@@ -341,7 +352,7 @@ test('Shared links and today calendar require the same key; lock removes private
   await page.locator('#p3prev').click();
   await has('#p3calendar','MOCK_PRIVATE_AGENDA');
   let pending;
-  await page.route('**/calendar-month?month=2026-12',route=>{pending=route;});
+  await page.route(/\/calendar-month\?month=2026-12$/,route=>{if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'}});pending=route;});
   await page.locator('#p3next').click();
   await has('#p3calendar','MOCK_PRIVATE_AGENDA');
   assert.equal(await page.locator('#p3yearDetails').getAttribute('data-private-calendar'),'on');
