@@ -33,9 +33,14 @@ function setup(shared = {}) {
   class Element {
     constructor(tag = 'div', id = '') {
       this.tagName = tag; this.id = id; this.children = []; this.style = {};
+      events(this); this.dataset = {}; this.attributes = {};
+      const classes=new Set(); this.classList={add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x)};
       this.textContent = ''; this.value = ''; this.checked = false; this.disabled = false; this.hidden = false;
       if (id) all.set(id, this);
     }
+    setAttribute(name,value) { this.attributes[name] = String(value); }
+    getAttribute(name) { return this.attributes[name] ?? null; }
+    click() { if (!this.disabled) this.onclick?.(); }
     append(...children) { for (const child of children) { child.parent = this; this.children.push(child); } }
     replaceChildren(...children) { this.children = []; this.append(...children); }
     closest(tag) { return this.tagName === tag ? this : this.parent?.closest(tag); }
@@ -62,7 +67,7 @@ function setup(shared = {}) {
     sections[section].append(el);
   }
   const document = events({
-    hidden: false,
+    hidden: false, body:new Element('body'),
     getElementById: id => all.get(id) || null,
     createElement: tag => new Element(tag),
     querySelector: selector => selector === 'main' ? main : null,
@@ -74,6 +79,8 @@ function setup(shared = {}) {
     static now() { return data.now; }
   }
   const window = events({});
+  const motion=events({matches:shared.reduced===true});
+  window.matchMedia=query=>query.includes('reduced-motion')?motion:{matches:false};
   if (shared.voice) {
     window.SpeechSynthesisUtterance = function(text) { this.text = text; };
     window.speechSynthesis = { getVoices: () => shared.voice.voices, cancel: () => {}, speak: u => shared.voice.spoken.push(u) };
@@ -112,7 +119,7 @@ function setup(shared = {}) {
     }
     await flush();
   };
-  return { id, data, login, refresh, flush, advance, stats: () => JSON.parse(data.local.get(STATS) || '{}'), run: code => vm.runInContext(code, context), reload: () => setup({ data, voice: shared.voice }) };
+  return { id, data, login, refresh, flush, advance, stats: () => JSON.parse(data.local.get(STATS) || '{}'), run: code => vm.runInContext(code, context), window, document, motion, reload: () => setup({ data, voice: shared.voice, reduced:shared.reduced }) };
 }
 test('authenticated initial progress, double refresh session persistence, no false celebration', async () => {
   let app = setup(); await app.login();
@@ -307,4 +314,90 @@ test('Phase 4: malformed and untrusted preference values fall back safely', () =
   fresh.id('p4talk').onclick();
   assert.equal(readMemory(fresh).days,1);
   assert(!JSON.stringify(readMemory(fresh)).includes('feeling'));
+});
+
+const VISUAL='rafayel-phase6-visual-v1';
+test('Phase 6: portrait tap, mood sync and time-of-day visuals', async () => {
+  const app=setup();
+  assert.equal(app.document.body.dataset.p6Period,'morning');
+  assert.equal(app.id('p6portrait').dataset.mood,'idle');
+  app.id('p6portrait').onclick();
+  assert.match(app.id('line').textContent,/怎麼|喝水|好心情/);
+  assert(app.id('p6portrait').classList.contains('p6-tapped'));
+  app.run("mode('study');start()");
+  assert.equal(app.id('p6portrait').dataset.mood,'focus');
+  app.run('pause()');
+  app.id('p4recovery').checked=true;app.id('p4recovery').onchange();
+  assert.equal(app.id('p6portrait').dataset.mood,'recovery');
+  await app.advance(2*3600000);
+  assert.equal(app.document.body.dataset.p6Period,'day');
+  await app.advance(6*3600000);
+  assert.equal(app.document.body.dataset.p6Period,'evening');
+  await app.advance(5*3600000);
+  assert.equal(app.document.body.dataset.p6Period,'night');
+});
+test('Phase 6: visual preferences persist and reduced motion wins',()=>{
+  let app=setup({reduced:true});
+  assert.equal(app.id('p6motion').checked,true);
+  assert.equal(app.document.body.dataset.p6Motion,'off');
+  app.id('p6portrait').onclick(); assert(!app.id('p6portrait').classList.contains('p6-tapped'));
+  app.motion.matches=false;app.motion.dispatchEvent({type:'change'});
+  assert.equal(app.document.body.dataset.p6Motion,'on');
+  app.id('p6motion').checked=false;app.id('p6motion').onchange();
+  app.id('p6idle').checked=false;app.id('p6idle').onchange();
+  assert.deepEqual(JSON.parse(app.data.local.get(VISUAL)),{motion:false,idle:false});
+  app=app.reload();
+  assert.equal(app.id('p6motion').checked,false);
+  assert.equal(app.id('p6idle').checked,false);
+});
+test('Phase 6: mini mode preserves countdown, existing session and real lock',async()=>{
+  let app=setup(); await app.login();
+  app.run("mode('work');start()");
+  app.id('p6mini').onclick();
+  assert.equal(app.document.body.dataset.p6Mini,'on');
+  assert.equal(app.id('p6mini').getAttribute('aria-pressed'),'true');
+  assert.equal(app.id('p6miniLock').hidden,false);
+  assert.equal(app.id('p6miniLock').disabled,false);
+  await app.advance(60000);
+  assert.match(app.id('clock').textContent,/24:00/);
+  assert.equal(app.data.session.get(SESSION),KEY);
+  app.id('p6miniLock').click();
+  assert.equal(app.data.session.get(SESSION),undefined);
+  assert.equal(app.id('p6miniLock').disabled,true);
+  app.id('p6mini').onclick();
+  assert.equal(app.document.body.dataset.p6Mini,'off');
+  assert.equal(app.id('p6miniLock').hidden,true);
+  app=app.reload();
+  assert.equal(app.document.body.dataset.p6Mini,'off');
+});
+test('Phase 6: one idle text per period, no timer interruption or hidden-page greeting',async()=>{
+  const app=setup();app.id('line').textContent='greeting';
+  await app.advance(9*60000);assert.equal(app.id('line').textContent,'greeting');
+  await app.advance(60000);assert.match(app.id('line').textContent,/喝點水/);
+  const first=app.id('line').textContent;
+  await app.advance(30*60000);assert.equal(app.id('line').textContent,first);
+  app.document.dispatchEvent({type:'pointerdown'});
+  app.run("mode('study');start()");const focusText=app.id('line').textContent;
+  await app.advance(10*60000);assert.equal(app.id('line').textContent,focusText);
+  app.run('pause()');
+  app.document.hidden=true;app.document.dispatchEvent({type:'visibilitychange'});
+  await app.advance(20*60000);assert.equal(app.id('line').textContent,focusText);
+  app.document.hidden=false;app.document.dispatchEvent({type:'visibilitychange'});
+  await app.advance(9*60000);assert.equal(app.id('line').textContent,focusText);
+  await app.advance(60000);assert.match(app.id('line').textContent,/海風/);
+  app.id('p6idle').checked=false;app.id('p6idle').onchange();
+  const previous=app.id('line').textContent;
+  await app.advance(20*60000);assert.equal(app.id('line').textContent,previous);
+});
+test('Phase 6: installation is user-triggered, fallback is honest',async()=>{
+  const app=setup();
+  await app.id('p6install').onclick();
+  assert.match(app.id('p6installStatus').textContent,/加入主畫面/);
+  let prompted=0,prevented=0;
+  app.window.dispatchEvent({type:'beforeinstallprompt',preventDefault(){prevented++},prompt:async()=>{prompted++},userChoice:Promise.resolve({outcome:'accepted'})});
+  assert.equal(prevented,1); assert.equal(prompted,0);
+  await app.id('p6install').onclick();
+  assert.equal(prompted,1);assert.match(app.id('p6installStatus').textContent,/安裝要求已接受/);
+  app.window.dispatchEvent({type:'appinstalled'});
+  assert.equal(app.id('p6install').hidden,true);
 });

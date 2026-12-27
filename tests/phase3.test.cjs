@@ -20,7 +20,7 @@ async function main() {
     if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
       res.writeHead(404); res.end(); return;
     }
-    res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.webp') ? 'image/webp' : 'text/html; charset=utf-8');
+    res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.webmanifest') ? 'application/manifest+json' : file.endsWith('.png') ? 'image/png' : file.endsWith('.webp') ? 'image/webp' : 'text/html; charset=utf-8');
     res.end(fs.readFileSync(file));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -29,7 +29,7 @@ async function main() {
   try {
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
     for (const [name, fn] of tests) {
-      const context = await browser.newContext({ timezoneId: 'Asia/Singapore' });
+      const context = await browser.newContext({ timezoneId: 'Asia/Singapore', serviceWorkers: 'block' });
       const page = await context.newPage();
       // Uncaught page exceptions are always a test failure.
       const errors = [];
@@ -201,5 +201,23 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   await page.getByText('個人陪伴設定與記憶', { exact: true }).click();
   await page.locator('#p4remember').uncheck();
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('rafayel-phase4-memory-v1'))), { enabled:false });
+});
+test('Phase 6 browser mini mode, interactive portrait, accessible preferences and lock', async ({ page, has, login }) => {
+  await login();
+  await page.locator('#p6portrait').click();
+  assert.notEqual(await page.locator('#line').innerText(),'早安，保鏢小姐。今天的任務都幫妳準備好了!');
+  await page.locator('#p6mini').click();
+  assert.equal(await page.locator('#p6mini').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#liveTasks').isVisible(),false);
+  assert.equal(await page.locator('#clock').isVisible(),true);
+  await page.locator('#p6miniLock').click();
+  assert.equal(await page.evaluate(k=>sessionStorage.getItem(k),key),null);
+  await page.locator('#p6mini').click();
+  assert.equal(await page.locator('#unlock').isVisible(),true);
+  await page.getByText('視覺陪伴設定',{exact:true}).click();
+  await page.locator('#p6motion').uncheck();
+  assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'off');
+  await page.reload();
+  assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'off');
 });
 main().catch(error => { console.error(error); process.exitCode = 1; });

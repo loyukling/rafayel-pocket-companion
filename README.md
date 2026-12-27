@@ -20,6 +20,7 @@ A personal digital companion designed to make working, studying and tracking per
 - Personal productivity and visual companionship.
 - Phase 3 intelligent companionship using browser-side rules (no additional API or subscription).
 - Phase 4 personalised companionship, with local preferences and optional recovery support.
+- Phase 6 interactive visual pet: animated portrait, mood lighting, quiet idle interactions, mini mode and installable PWA.
 
 ### Phase 3 — 海洋陪伴日誌
 
@@ -46,11 +47,21 @@ The daily counters reset at browser-local midnight. These are observed completio
 
 No additional paid APIs or server changes are needed. The affinity record is a local scrapbook, not a measure of personal worth or a requirement to interact. It does not record dates individually beyond the last marked day, and does not store check-ins or recovery settings.
 
+### Phase 6 — 互動視覺陪伴
+
+- Tap the existing portrait (or press Enter/Space on it) to trigger the original dialogue and optional browser voice. A subtle float and tap animation respects system reduced-motion settings and can be switched off.
+- The portrait glow reflects the Phase 3 companion mood (including focus, rest, and recovery). A subtle morning/day/evening/night tint follows browser-local time without replacing either original image.
+- **迷你陪伴** shows just the portrait and focus controls in a compact layout. Return to the full interface at any time; the timer and Notion synchronization continue. The existing lock remains available through the mini toolbar. Mini mode is a page layout, not an always-on-top OS overlay or a privacy lock.
+- Optional idle dialogue appears once after 10 minutes without pointer/keyboard interaction while the page is visible and no focus/rest timer is running. It is text-only; hidden pages and timer sessions do not trigger it.
+- **安裝 App** uses the browser's install prompt when available, otherwise displays device-specific instructions. The manifest includes 192/512 px icons derived from the existing supplied portrait without modifying the original. Installation and standalone-window behaviour depend on browser/platform support.
+- A scope-limited service worker caches only the public static shell. Requests are network-first; offline fallback applies to static files only. Notion Worker/API requests, authorization-bearing requests, user content, other repositories, and arbitrary query parameters are not cached. Offline Notion synchronization still requires connectivity.
+- The only new preferences stored in `rafayel-phase6-visual-v1` are the animation and idle-dialogue booleans. Mini mode resets on reload.
+
 ### Regression tests
 
 Run the dependency-free simulated integration tests:
 ```sh
-node --test tests/phase3.vm.test.cjs
+node --test tests/phase3.vm.test.cjs tests/sw.test.cjs
 ```
 
 For additional real-browser checks, install Playwright and Chromium locally:
@@ -60,7 +71,7 @@ npx playwright install chromium
 node tests/phase3.test.cjs
 ```
 
-The simulated suite covers Phases 3 and 4. Both suites use a mocked Notion Worker and a fake Companion Key. They do not require access to a real Notion workspace. The browser suite can use an existing Chromium executable via the optional `CHROMIUM_PATH` environment variable.
+The simulated suite covers Phases 3, 4 and 6, including service-worker privacy and cache freshness. Both suites use a mocked Notion Worker and a fake Companion Key. They do not require access to a real Notion workspace. The browser suite can use an existing Chromium executable via the optional `CHROMIUM_PATH` environment variable.
 
 
 ## Architecture
@@ -96,6 +107,8 @@ Phase 4 stores only controlled preference values, an enable/disable setting, cum
 - [ ] Direct AI companion integration
 - [x] Context-aware dialogue, encouragement, rest reminders, daily summary and companion mood
 - [x] Personalised memory, affinity scrapbook, time-aware dialogue, optional local voice, check-ins and recovery mode
+- [x] Interactive portrait, visual mood and time effects, mini companion, idle dialogue and PWA shell
+- [ ] Productivity intelligence (Phase 5)
 - [ ] Advanced conversational AI and cross-device memory
 
 AI companionship is part of the broader project vision; direct integration with the separate ChatGPT companion has not been verified.
