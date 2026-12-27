@@ -73,7 +73,10 @@ function setup(shared = {}) {
     querySelector: selector => selector === 'main' ? main : null,
     querySelectorAll: selector => selector === 'main section' ? main.querySelectorAll('section') : []
   });
-  const storage = map => ({ getItem: k => map.get(k) ?? null, setItem: (k, val) => map.set(k, String(val)), removeItem: k => map.delete(k) });
+  const storage = map => {
+    const verify = k => {if(shared.blockLinkStorage&&map===data.local&&['rafayelNotionUrl','rafayelDotUrl'].includes(k))throw Error('isolated webview storage');};
+    return {getItem:k=>{verify(k);return map.get(k)??null},setItem:(k,val)=>{verify(k);map.set(k,String(val));},removeItem:k=>{verify(k);map.delete(k);}};
+  };
   class Clock extends Date {
     constructor(...args) { super(...(args.length ? args : [data.now])); }
     static now() { return data.now; }
@@ -88,8 +91,8 @@ function setup(shared = {}) {
   }
   const context = {
     window, document, localStorage: storage(data.local), sessionStorage: storage(data.session),
-    Date: Clock, URL, URLSearchParams, location: { hash: '', pathname: '/', search: '' },
-    history: { replaceState() {} }, AbortController, Event: function(type) { return event(type); },
+    Date: Clock, URL, URLSearchParams, location: { hash: shared.hash||'', pathname: '/', search: '' },
+    history: { replaceState(...args) { data.historyReplacement=args[2]; } }, AbortController, Event: function(type) { return event(type); },
     CustomEvent: function(type, options) { return event(type, options.detail); },
     setInterval: (fn, ms) => { const n = ++serial; intervals.set(n, { fn, ms, due: data.now + ms }); return n; },
     clearInterval: n => intervals.delete(n),
@@ -732,4 +735,22 @@ test('Weekday task grouping, explicit add, confirmed result, same-day dedup and 
  assert.equal(app.id('weekTaskName').value,'');assert.equal(app.id('weekAdd').hidden,true);
  assert.equal(app.id('liveTasks').children.length,0);
  assert.equal([...app.data.local.values()].some(x=>x.includes('Mock new task')||x.includes('Unsaved draft')),false);
+});
+
+test('Private entry restores both links even if embedded webview link storage is unavailable',async()=>{
+ const notion='https://app.notion.com/p/mock-private-notion',dot='https://chatgpt.com/dots/mock-private';
+ const hash='#'+new URLSearchParams({notion,dot}).toString();
+ const app=setup({blockLinkStorage:true,hash});
+ assert.equal(app.id('notionUrl').value,notion);assert.equal(app.id('dotUrl').value,dot);
+ assert.equal(app.id('notionLink').href,notion);assert.equal(app.id('dotLink').href,dot);
+ assert.equal(app.id('linkSettings').open,false);
+ assert.equal(app.data.local.has('rafayelNotionUrl'),false);
+ assert.equal(app.data.historyReplacement,undefined);
+ assert.equal(app.data.requests.length,0);
+ const rep=setup({hash});assert.equal(rep.data.local.get('rafayelNotionUrl'),notion);
+ assert.equal(rep.data.historyReplacement,'/');
+ await app.login();await app.flush();
+ app.id('lockNotion').onclick();await app.flush();
+ assert.equal(app.id('notionUrl').value,notion);assert.equal(app.id('dotUrl').value,dot);
+ app.id('clearLinks').onclick();assert.equal(app.id('notionUrl').value,'');assert.equal(app.id('dotUrl').value,'');
 });

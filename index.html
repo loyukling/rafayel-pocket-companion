@@ -233,14 +233,17 @@ body #p3todayAgenda[hidden]{display:none!important}#p3todayAgenda{margin:10px 0 
     }catch{return null}
   }
   const status=message=>{$('linkStatus').textContent=message};
-  const saved={},cloud={};let sharedReady=false;
-  function read(field){try{return localStorage.getItem(field.key)||''}catch{return ''}}
+  const saved={},cloud={},volatile={};let sharedReady=false;
+  function read(field){if(Object.hasOwn(volatile,field.key))return volatile[field.key];try{return localStorage.getItem(field.key)||''}catch{return ''}}
   function render(field,value){$(field.link).href=value||field.fallback}
   function write(field,value){
+    // Explicitly supplied private links must work even inside a storage-isolated webview.
+    // Volatile links are never populated from authenticated cloud-only settings.
+    volatile[field.key]=value;saved[field.key]=value;render(field,value);
     try{
       if(value)localStorage.setItem(field.key,value);else localStorage.removeItem(field.key);
-      saved[field.key]=value;render(field,value);return true;
-    }catch{status('目前瀏覽器無法儲存設定。請使用 Safari 或主畫面 App 再試。');return false}
+      return true;
+    }catch{status('此視窗暫時無法長期保存連結；本頁仍可正常使用。下次請使用私人入口。');return false}
   }
   function apply(){
     for(const field of fields){
@@ -248,12 +251,18 @@ body #p3todayAgenda[hidden]{display:none!important}#p3todayAgenda{margin:10px 0 
       saved[field.key]=value;$(field.input).value=value;render(field,value);
     }
     if(fields.some(field=>!saved[field.key]))status('解鎖後會自動帶入私人共用連結。');
+    else $('linkSettings').open=false;
   }
   const p=new URLSearchParams(location.hash.slice(1));
   if(p.has('notion')||p.has('dot')){
     const values=fields.map(field=>validate(p.get(field.type)||'',field.type));
-    if(values.every(Boolean))for(let i=0;i<fields.length;i++)write(fields[i],values[i]);
-    history.replaceState(null,'',location.pathname+location.search);
+    if(values.every(Boolean)){
+      let durable=true;
+      for(let i=0;i<fields.length;i++)if(!write(fields[i],values[i]))durable=false;
+      // Strip private URL fragments only when safely persisted; otherwise retain the
+      // user's private entry for same-tab reloads. Fragments are not sent to the server.
+      if(durable){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}
+    }
   }
   apply();
   function syncShared(field,value){
@@ -303,7 +312,8 @@ body #p3todayAgenda[hidden]{display:none!important}#p3todayAgenda{margin:10px 0 
   };
   $('clearLinks').onclick=()=>{
     let ok=true;
-    for(const field of fields){if(!write(field,''))ok=false}
+    for(const field of fields){if(!write(field,''))ok=false;$(field.input).value=''}
+    try{if(p.has('notion')||p.has('dot'))history.replaceState(null,'',location.pathname+location.search)}catch{}
     if(ok){if(sharedReady){for(const field of fields){const value=cloud[field.type]||'';saved[field.key]=value;$(field.input).value=value;render(field,value)}status('已清除本機設定；私人共用連結仍保留。')}else{apply();status('已清除本機連結。')}}
   };
 })();</script><script src="./phase3.js?v=1045"></script><script src="./phase4.js?v=1044"></script><script>

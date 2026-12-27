@@ -437,4 +437,29 @@ test('Weekday task groups and explicit authenticated addition', async({page,has,
  assert.equal(await page.locator('#weekTaskName').inputValue(),'');
  assert.equal(await page.locator('#liveTasks input').count(),0);
 });
+
+test('Private entry opens both links when webview storage is restricted',async({page,requests})=>{
+ await page.addInitScript(()=>{
+   for(const method of ['getItem','setItem','removeItem']){
+     const original=Storage.prototype[method];
+     Storage.prototype[method]=function(key,...args){
+       if(['rafayelNotionUrl','rafayelDotUrl'].includes(key))throw new Error('mock webview storage restriction');
+       return original.call(this,key,...args);
+     };
+   }
+ });
+ const notion='https://app.notion.com/p/mock-private-notion',dot='https://chatgpt.com/dots/mock-private';
+ const hash=new URLSearchParams({notion,dot}).toString();
+ await page.goto(page.url()+'#'+hash);await page.reload();
+ assert.equal(await page.locator('#notionUrl').inputValue(),notion);
+ assert.equal(await page.locator('#dotUrl').inputValue(),dot);
+ assert.equal(await page.locator('#notionLink').getAttribute('href'),notion);
+ assert.equal(await page.locator('#dotLink').getAttribute('href'),dot);
+ assert.equal(await page.locator('#linkSettings').evaluate(e=>e.open),false);
+ assert.equal(requests(),0);
+ assert.ok(page.url().includes('#notion='));
+ await page.reload();
+ assert.equal(await page.locator('#notionUrl').inputValue(),notion);
+ assert.equal(await page.locator('#dotUrl').inputValue(),dot);
+});
 main().catch(error => { console.error(error); process.exitCode = 1; });
