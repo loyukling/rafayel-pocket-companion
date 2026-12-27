@@ -60,6 +60,7 @@ GitHub Pages → authenticated HTTPS requests → Cloudflare Worker → Notion. 
 - The local scrapbook stores style, opt-out, cumulative days, last date and badge flags. Shared scrapbook is read only after unlock; opting out stops shared reads/writes and clears its in-memory view. Cloud reset is explicit and separate from local reset. Cloud reset does not erase journal data. Shared book concurrency relies on the existing Worker and Notion storage; a true atomic multi-device write guarantee needs backend work.
 - Journal stores dates, numeric task counts and duration, plus random record IDs; never task titles, moods or dialogue. The separate journal sync toggle stops cloud reads/writes and removes remote rows from view, not existing Notion records. Manage retention/deletion in Notion. Local journal continues to record.
 - Notion task IDs and checked state are compared in page memory; initial reads and repeated unchanged refreshes are not completion events.
+- Notion task subsections: nested or adjacent bullet details are shown under their own task in the weekly-goal or weekday card, without adding checkboxes or counting them as duplicate tasks.
 - Recovery is page-only. Private mood choices can be explicitly saved after unlock, with at most one current record per Singapore calendar day; a later save updates today's record in place and excludes same-day duplicates. The authenticated client can restore today's saved choice; lock clears the display, and other dates are untouched. No automatic logging, task names, inferred moods, dialogue, or credentials are recorded. Saved entries can be managed in the private Notion database. Stress guidance is hidden by default and appears only after an explicit save confirms a repeated-stress pattern across distinct recent dates. The authenticated service returns a boolean indicator, not mood history. A single selection, missing records or an unavailable history does not trigger a notice. No external guidance button. Guidance is supportive, not diagnostic. The companion is not a mental-health diagnostic tool.
 - Static PWA caches do not contain backend responses or credentials. No claim of direct ChatGPT memory API integration; ChatGPT manages its own conversation history.
 
@@ -77,3 +78,4 @@ The simulated and browser suites use mocked Worker responses and fake credential
 ## Disclaimer
 
 Unofficial personal fan project inspired by Rafayel from Love and Deepspace; not affiliated with or endorsed by the original creators.
+

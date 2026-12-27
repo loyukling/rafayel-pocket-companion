@@ -437,6 +437,21 @@ test('Legacy private fragments discarded and never shown before unlock even in a
  await login();await has('#linkStatus','已載入私人');assert.equal(await page.locator('#dotUrl').inputValue(),'https://chatgpt.com/dots/mock-shared');await page.locator('#lockNotion').click();assert.equal(await page.locator('#dotUrl').inputValue(),'');
 });
 
+test('Task subsections stay with their own checkbox and day, never create duplicates', async({page,login,setTasks,has,refresh})=>{
+ setTasks([{id:'g',name:'Weekly objective',checked:false,group:'本週目標',details:[{text:'Weekly detail A',depth:0},{text:'Weekly detail B',depth:1}]},{id:'a',name:'Monday objective',checked:false,weekday:'星期一',group:'星期一',details:[{text:'Monday detail',depth:0,bold:true},{text:'<img src=x onerror=alert(1)>',depth:0}]},{id:'b',name:'Tuesday objective',checked:true,weekday:'星期二',group:'星期二'}]);
+ await login();await has('#liveTasks','Monday detail');
+ const goal=page.locator('#liveTasks > .weeklyGoal'),mon=page.locator('#liveTasks .weeklyTaskGroup').filter({has:page.getByRole('heading',{name:/星期一/})});
+ assert.equal(await goal.locator('li').count(),2);
+ assert.equal(await mon.locator('li').count(),2);
+ assert.equal(await mon.getByText('Monday detail',{exact:true}).count(),1);
+ assert.equal(await goal.getByText('Monday detail',{exact:true}).count(),0);
+ assert.equal(await page.locator('#liveTasks input[type=checkbox]').count(),3);
+ assert.equal(await mon.locator('li img').count(),0);
+ await refresh();await has('#liveTasks','Monday detail');
+ assert.equal(await mon.getByText('Monday detail',{exact:true}).count(),1);
+ await page.locator('#lockNotion').click();assert.equal(await page.locator('#liveTasks li').count(),0);
+});
+
 test('Notion weekday cards match desktop columns and stack on narrow screens',async({page,login,setTasks})=>{
  await page.setViewportSize({width:1440,height:900});
  setTasks([{id:'g',name:'Weekly goal',checked:true,weekday:null,group:'本週目標'},{id:'a',name:'Monday task',checked:false,weekday:'星期一',group:'星期一'},{id:'b',name:'Sunday task',checked:false,weekday:'星期日',group:'星期日'}]);
