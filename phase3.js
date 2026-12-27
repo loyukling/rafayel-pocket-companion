@@ -100,9 +100,15 @@
     const offset=(new Date(Number(year),currentMonth-1,1).getDay()+6)%7;
     const calendar=Array.from({length:42},(_,i)=>{const d=i-offset+1;if(d<1||d>count)return null;const date=year+'-'+month+'-'+String(d).padStart(2,'0'),r=dayRecords.get(date);return {d,today:d===currentDay,recorded:!!r,visited:r?.visited===true,study:Math.floor((r?.study||0)/60),work:Math.floor((r?.work||0)/60),rest:Math.floor((r?.rest||0)/60)};});
     const monthTotal='本月｜'+['陪伴 '+cells(months[currentMonth-1])[0],'讀書 '+duration(months[currentMonth-1].study),'工作 '+duration(months[currentMonth-1].work),'休息 '+duration(months[currentMonth-1].rest)].join(' · ');
-    return {summary:year+' 年 '+currentMonth+' 月',rows,highlight:currentDay-1,heading:'日期',calendar,monthTotal,annual:currentMonth===12?months.map((m,i)=>[String(i+1)+' 月',...(m.recorded?cells(m):blank)]):null,annualTotal:currentMonth===12?'全年｜陪伴 '+totals.days+' 天 · 讀書 '+duration(totals.study)+' · 工作 '+duration(totals.work)+' · 休息 '+duration(totals.rest):''};
+    return {summary:year+' 年 '+currentMonth+' 月',rows,highlight:currentDay-1,heading:'日期',calendar,monthTotal,annual:currentMonth===12?totals:null,annualTotal:currentMonth===12?'全年陪伴 '+totals.days+' 天':''};
   }
   const calendarTime=minutes=>Math.floor(minutes/60)+'時 '+(minutes%60)+'分';
+  function annualPie(totals){
+    const series=[['工作',totals.work,'#466b9e'],['讀書',totals.study,'#8aaee2'],['休息',totals.rest,'#b8aadf']];
+    const sum=series.reduce((a,x)=>a+x[1],0);
+    let start=0;
+    return series.map(([label,seconds,color])=>{const percent=sum?100*seconds/sum:0;const item={label,seconds,color,percent,start,end:start+percent};start+=percent;return item;});
+  }
   function showYear(){
     const now=new Date(),year=String(now.getFullYear());
     const combined=new Map();
@@ -126,8 +132,23 @@
     setText('p3yearSummary',view.summary);setText('p3journalStatus',journalStatus);setText('p3dateHeading',view.heading);
     const root=id('p3journalRows');root.replaceChildren();
     const grid=id('p3calendar'),table=id('p3yearTable');grid.replaceChildren();
-    const annual=id('p3annual'),annualRows=id('p3annualRows');annual.hidden=!view.annual;annualRows.replaceChildren();setText('p3annualTotal',view.annualTotal||'');
-    if(view.annual)for(const values of view.annual){const cell=document.createElement('div');cell.className='p3annualCell';const title=document.createElement('strong');title.textContent=values[0];const line=document.createElement('span');line.textContent='伴 '+values[1]+' · 讀 '+values[2]+' · 工 '+values[3]+' · 休 '+values[4];cell.append(title,line);annualRows.append(cell);}
+    const annual=id('p3annual'),legend=id('p3annualRows'),pie=id('p3annualPie');
+    annual.hidden=!view.annual;legend.replaceChildren();pie.replaceChildren();setText('p3annualTotal',view.annualTotal||'');
+    if(view.annual){
+      const slices=annualPie(view.annual),sum=slices.reduce((total,x)=>total+x.seconds,0);
+      if(sum>0){
+        pie.style.background='conic-gradient('+slices.filter(x=>x.seconds>0).map(x=>x.color+' '+x.start+'% '+x.end+'%').join(',')+')';
+        for(const x of slices.filter(x=>x.percent>=14)){
+          const angle=(x.start+x.percent/2)*Math.PI*2/100,tag=document.createElement('span');
+          tag.className='p3pieLabel';tag.style.left=(50+28*Math.sin(angle))+'%';tag.style.top=(50-28*Math.cos(angle))+'%';tag.textContent=x.label+' '+Math.round(x.percent)+'%';pie.append(tag);
+        }
+        pie.setAttribute('aria-label',slices.map(x=>x.label+' '+x.percent.toFixed(1)+'%').join('，'));
+      } else {
+        pie.style.background='#b7c6dd';const empty=document.createElement('span');empty.className='p3pieEmpty';empty.textContent='尚無計時紀錄';pie.append(empty);pie.setAttribute('aria-label','尚無計時紀錄');
+      }
+      for(const x of slices){const row=document.createElement('div');row.className='p3pieLegend';const chip=document.createElement('i');chip.style.background=x.color;const label=document.createElement('span');label.textContent=x.label;const result=document.createElement('strong');result.textContent=calendarTime(Math.floor(x.seconds/60))+' · '+(sum?x.percent.toFixed(1)+'%':'—');row.append(chip,label,result);legend.append(row);}
+      const total=document.createElement('p');total.className='p3pieTotal';total.textContent='全年計時合計 '+calendarTime(Math.floor(sum/60));legend.append(total);
+    }
     grid.hidden=!view.calendar;table.hidden=!!view.calendar;setText('p3monthTotal',view.monthTotal||'');
     if(view.calendar){
       for(const name of ['一','二','三','四','五','六','日']){const h=document.createElement('div');h.className='p3calHead';h.textContent=name;grid.append(h);}
@@ -179,7 +200,7 @@
   let active = null, selectedMode = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
-  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><p id="p3yearSummary"></p><div class="p3calendarFrame"><div id="p3calendar" role="group" aria-label="每月陪伴月曆" hidden></div><table id="p3yearTable" style="width:100%;table-layout:fixed;border-collapse:collapse;height:100%;text-align:center;font-size:clamp(0.7rem,2.25vw,0.9rem);line-height:1.15;overflow-wrap:anywhere" hidden><thead><tr><th scope="col" id="p3dateHeading">日期</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table></div><p id="p3monthTotal"></p><div id="p3annual" hidden><h4>年度回顧</h4><div id="p3annualRows"></div><p id="p3annualTotal"></p></div><p id="p3journalStatus" role="status"></p><p><small>陪伴以小窩開啟的日期計算；• 表示當天有陪伴，工作／讀書／休息以時、分顯示；— 表示尚無紀錄。十二月自動顯示年度回顧。</small></p></div><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
+  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><p id="p3yearSummary"></p><div class="p3calendarFrame"><div id="p3calendar" role="group" aria-label="每月陪伴月曆" hidden></div><table id="p3yearTable" style="width:100%;table-layout:fixed;border-collapse:collapse;height:100%;text-align:center;font-size:clamp(0.7rem,2.25vw,0.9rem);line-height:1.15;overflow-wrap:anywhere" hidden><thead><tr><th scope="col" id="p3dateHeading">日期</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table></div><p id="p3monthTotal"></p><div id="p3annual" hidden><h4>年度回顧</h4><div class="p3annualChart"><div id="p3annualPie" role="img" aria-label="年度時間圓餅圖"></div><div id="p3annualRows"></div></div><p id="p3annualTotal"></p></div><p id="p3journalStatus" role="status"></p><p><small>陪伴以小窩開啟的日期計算；• 表示當天有陪伴，工作／讀書／休息以時、分顯示；— 表示尚無紀錄。十二月自動顯示年度回顧。</small></p></div><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
   id('clock').closest('section').after(panel);
 
   function setText(name, value) {
