@@ -22,7 +22,7 @@ No new paid APIs, embedded audio, or new 2.0 features.
 
 ## Latest integration (2026-12-27)
 
-- The same Companion Key unlocks both existing live tasks and the read-only Wish Pool calendar. Monthly event names and original card icons appear directly in the calendar cells; sign-out removes them and restores the local three-line journal. No focus-session entries are written to the calendar. Month navigation keeps the authenticated calendar view; up to twelve previously viewed months are cached in page memory only, and explicit lock or rejected authentication clears them.
+- The same Companion Key unlocks both existing live tasks and the read-only Wish Pool calendar. Monthly event names and original card icons appear directly in the calendar cells; sign-out removes them and restores the local three-line journal. No focus-session entries are written to the calendar. The calendar runs its own refresh schedule independently of the 15-second live task poll. Month navigation keeps the authenticated calendar view; up to twelve previously viewed months are cached in page memory only, and explicit lock or rejected authentication clears them.
 - Shared personal links are retrieved from a private authenticated backend after unlock; link inputs are saved independently and collapsed by default. No private URLs or secrets are published in source. The session key is unchanged.
 - The layout retains all calendar cards on small phone, tablet portrait/landscape and desktop widths, with wrapping titles, vertically growing rows and no automatic mini mode. Browser viewport simulations passed; actual device verification remains a separate acceptance step.
 

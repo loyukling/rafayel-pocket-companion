@@ -328,6 +328,15 @@ test('Shared links and today calendar require the same key; lock removes private
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     assert(await page.locator('.p3notionText').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1)));
   }
+  // Live-task refresh and its 15 second timer must not request or repaint the calendar.
+  let calendarReads=0;page.on('request',r=>{if(r.url().includes('/calendar-month?'))calendarReads++});
+  await page.locator('#refreshNotion').click();
+  await has('#notionState','本分頁已記住金鑰');
+  await page.clock.fastForward(16000);
+  await has('#notionState','本分頁已記住金鑰');
+  assert.equal(calendarReads,0);
+  assert.equal(await page.locator('.p3notionChip').count(),2);
+  assert.equal(await page.locator('#p3yearDetails').getAttribute('data-private-calendar'),'on');
   // Visit another month, then return while the new request is deliberately held.
   await page.locator('#p3prev').click();
   await has('#p3calendar','MOCK_PRIVATE_AGENDA');
