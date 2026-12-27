@@ -125,6 +125,14 @@ function setup(shared = {}) {
         if(opts.method==='PATCH'){const row=JSON.parse(opts.body);data.journal.set(row.date+'|'+row.key,row);return {status:200,ok:true,json:async()=>({success:true,entry:row})};}
         return {status:200,ok:true,json:async()=>({success:true,entries:[...data.journal.values()]})};
       }
+      if(opts.method==='POST'){
+        const x=JSON.parse(opts.body);
+        let createdTask=data.tasks.find(t=>t.weekday===x.weekday&&t.name===x.name);
+        const created=!createdTask;
+        if(created){createdTask={id:'new-task-'+data.tasks.length,name:x.name,weekday:x.weekday,group:x.weekday,checked:false};data.tasks.push(createdTask);}
+        const completed=data.tasks.filter(t=>t.checked).length;
+        return {status:200,ok:true,json:async()=>({success:true,tasks:data.tasks,completed,total:data.tasks.length,pending:data.tasks.length-completed,progress:Math.round(100*completed/data.tasks.length),createdTask,created})};
+      }
       if (opts.method === 'PATCH') {
         const update = JSON.parse(opts.body);
         data.tasks = data.tasks.map(t => t.id === update.id ? { ...t, checked: update.checked } : t);
@@ -703,4 +711,25 @@ test('Explicit companion buttons: locked mood, authenticated today context, mont
   assert.doesNotMatch(app.id('p3dialogue').textContent,/MOCK_PRIVATE_AGENDA/);
   app.id('p3rest').onclick();assert.doesNotMatch(app.id('p3dialogue').textContent,/MOCK_PRIVATE_AGENDA|1／2/);
   app.id('p3talk').onclick();assert.equal(app.id('p3talkChoices').hidden,false);
+});
+
+test('Weekday task grouping, explicit add, confirmed result, same-day dedup and lock privacy',async()=>{
+ const app=setup();app.data.tasks=[{id:'a',name:'Monday sample',checked:true,weekday:'星期一',group:'星期一'},{id:'b',name:'Friday sample',checked:false,weekday:'星期五',group:'星期五'}];
+ assert.equal(app.id('weekAdd').hidden,true);
+ await app.login();await app.flush();
+ const headings=app.id('liveTasks').querySelectorAll('h4').map(x=>x.textContent);
+ assert.equal(headings.length,7);assert.match(headings[0],/星期一/);assert.match(headings[6],/星期日/);
+ assert.equal(app.id('weekAdd').hidden,false);
+ app.id('p3talk').onclick();assert.match(app.id('p3dialogue').textContent,/完成 0／1 項/);
+ app.id('weekDay').value='星期五';app.id('weekTaskName').value='Mock new task';
+ app.id('weekAddForm').onsubmit({preventDefault(){}});await app.flush();
+ assert.equal(app.data.tasks.filter(t=>t.weekday==='星期五'&&t.name==='Mock new task').length,1);
+ assert.match(app.id('weekAddStatus').textContent,/已新增至 星期五/);
+ app.id('weekTaskName').value='Mock new task';app.id('weekAddForm').onsubmit({preventDefault(){}});await app.flush();
+ assert.equal(app.data.tasks.filter(t=>t.name==='Mock new task').length,1);
+ assert.match(app.id('weekAddStatus').textContent,/未重複建立/);
+ app.id('weekTaskName').value='Unsaved draft';app.id('lockNotion').onclick();await app.flush();
+ assert.equal(app.id('weekTaskName').value,'');assert.equal(app.id('weekAdd').hidden,true);
+ assert.equal(app.id('liveTasks').children.length,0);
+ assert.equal([...app.data.local.values()].some(x=>x.includes('Mock new task')||x.includes('Unsaved draft')),false);
 });

@@ -269,7 +269,7 @@
     finally{clearTimeout(timeout);if(generation===journalGeneration){journalBusy=false;journalAbort=null;showYear();}}
   }
 
-  let previous = null, current = null, syncState = 'unknown';
+  let previous = null, current = null, todayProgress = null, syncState = 'unknown';
   let active = null, selectedMode = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
@@ -390,7 +390,8 @@
     if (syncState!=='connected'||!journalUnlocked||!privateCalendarReady) return null;
     const date=day(), entries=privateMonthCache.get(date.slice(0,7));
     const agenda=Array.isArray(entries)?entries.filter(e=>typeof e.first==='string'&&typeof e.last==='string'&&e.first<=date&&date<=e.last):null;
-    return {agenda, done:current?.completed||0, total:current?.total||0};
+    const progress=todayProgress||current;
+    return {agenda, done:progress?.completed||0, total:progress?.total||0};
   }
   function agendaNames(entries) {
     return [...new Set(entries.map(eventName).map(n=>n.replace(/\s+/g,' ').trim()).filter(Boolean))].slice(0,2).map(n=>'「'+(n.length>60?n.slice(0,57)+'…':n)+'」').join('、');
@@ -449,6 +450,11 @@
     const changed = !current || current.total !== nextProgress.total || current.completed !== nextProgress.completed;
     previous = next;
     current = nextProgress;
+    const weekDays=['星期一','星期二','星期三','星期四','星期五','星期六','星期日'];
+    const weekday=weekDays[(new Date().getDay()+6)%7];
+    const grouped=tasks.some(t=>Object.hasOwn(t,'weekday'));
+    const todayTasks=grouped?tasks.filter(t=>t.weekday===weekday):null;
+    todayProgress=todayTasks?{total:todayTasks.length,completed:todayTasks.filter(t=>t.checked===true).length}:null;
     syncState = 'connected';
     closeTalkChoices();journalUnlocked=true;void syncJournal();
     if (added) celebrate(added);
@@ -459,7 +465,7 @@
     rollover();
     // A read/PATCH error does not prove the task list is current. Keep only the
     // in-memory baseline to observe confirmed changes after a successful retry.
-    current = null;
+    current = null;todayProgress=null;
     syncState = 'failed';
     talk();
     paint();
@@ -467,7 +473,7 @@
   window.addEventListener('rafayel:locked', () => {
     rollover();
     previous = null;
-    current = null;
+    current = null;todayProgress=null;
     syncState = 'locked';
     closeTalkChoices();journalUnlocked=false;journalGeneration++;journalAbort?.abort();journalAbort=null;journalBusy=false;remoteDiary=[];lastJournalRequest=0;journalStatus=journalSync?'本機紀錄':'日誌雲端同步已停用';
     message('陪伴已鎖定。想聊天的時候，我就在這裡。');

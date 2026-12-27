@@ -62,6 +62,11 @@ async function main() {
           if(request.method()==='PATCH'){const row=request.postDataJSON();journal.set(row.date+'|'+row.key,row);return route.fulfill({headers,json:{success:true,entry:row}});}
           return route.fulfill({headers,json:{success:true,entries:[...journal.values()]}});
         }
+        if(request.method()==='POST'){
+          const x=request.postDataJSON();let createdTask=tasks.find(t=>t.weekday===x.weekday&&t.name===x.name);const created=!createdTask;
+          if(created){createdTask={id:'new-task-'+tasks.length,name:x.name,weekday:x.weekday,group:x.weekday,checked:false};tasks.push(createdTask)}
+          const completed=tasks.filter(t=>t.checked).length;return route.fulfill({headers,json:{success:true,tasks,completed,total:tasks.length,pending:tasks.length-completed,progress:Math.round(100*completed/tasks.length),created,createdTask}});
+        }
         if (request.method() === 'PATCH') {
           patches++;
           const { id, checked } = request.postDataJSON();
@@ -408,5 +413,27 @@ test('Companion buttons use local check-in or authenticated today agenda, no pri
   assert.doesNotMatch(await page.locator('#p3dialogue').textContent(),/MOCK_PRIVATE_AGENDA/);
   await page.locator('#p3rest').click();
   assert.doesNotMatch(await page.locator('#p3dialogue').textContent(),/MOCK_PRIVATE_AGENDA|1／2/);
+});
+
+test('Weekday task groups and explicit authenticated addition', async({page,has,login,setTasks})=>{
+ setTasks([{id:'a',name:'Monday sample',checked:true,weekday:'星期一',group:'星期一'},{id:'b',name:'Friday sample',checked:false,weekday:'星期五',group:'星期五'}]);
+ assert.equal(await page.locator('#weekAdd').isVisible(),false);
+ await login();
+ assert.equal(await page.locator('#liveTasks h4').count(),7);
+ await page.locator('#weekAdd summary').click();
+ await page.locator('#weekDay').selectOption({label:'星期五'});
+ await page.locator('#weekTaskName').fill('Mock new task');
+ await page.locator('#weekAddSubmit').click();
+ await has('#weekAddStatus','已新增至 星期五');
+ await has('#liveTasks','Mock new task');
+ await page.locator('#weekTaskName').fill('Mock new task');
+ await page.locator('#weekAddSubmit').click();
+ await has('#weekAddStatus','未重複建立');
+ assert.equal(await page.getByText('Mock new task',{exact:false}).count(),1);
+ await page.locator('#weekTaskName').fill('Unsaved draft');
+ await page.locator('#lockNotion').click();
+ assert.equal(await page.locator('#weekAdd').isVisible(),false);
+ assert.equal(await page.locator('#weekTaskName').inputValue(),'');
+ assert.equal(await page.locator('#liveTasks input').count(),0);
 });
 main().catch(error => { console.error(error); process.exitCode = 1; });
