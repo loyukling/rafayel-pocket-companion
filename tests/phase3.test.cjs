@@ -403,6 +403,8 @@ test('Companion buttons use local check-in or authenticated today agenda, no pri
   await page.locator('#p3talk').click();
   await has('#p3dialogue','MOCK_PRIVATE_AGENDA');
   await has('#p3dialogue','完成 1／2 項');
+  assert.equal((await page.locator('#p3dialogue').textContent()).split('\n').length,3);
+  assert.equal(await page.locator('#p3dialogue').evaluate(e=>getComputedStyle(e).whiteSpace),'pre-line');
   await page.locator('#p3next').click();
   await page.locator('#p3talk').click();
   await has('#p3dialogue','MOCK_PRIVATE_AGENDA');
@@ -461,5 +463,26 @@ test('Private entry opens both links when webview storage is restricted',async({
  await page.reload();
  assert.equal(await page.locator('#notionUrl').inputValue(),notion);
  assert.equal(await page.locator('#dotUrl').inputValue(),dot);
+});
+
+test('Notion weekday cards match desktop columns and stack on narrow screens',async({page,login,setTasks})=>{
+ await page.setViewportSize({width:1440,height:900});
+ setTasks([{id:'g',name:'Weekly goal',checked:true,weekday:null,group:'本週目標'},{id:'a',name:'Monday task',checked:false,weekday:'星期一',group:'星期一'},{id:'b',name:'Sunday task',checked:false,weekday:'星期日',group:'星期日'}]);
+ await login();
+ const columns=page.locator('#liveTasks .weeklyTaskColumn');
+ assert.equal(await columns.count(),2);
+ assert.match(await columns.nth(0).textContent(),/今個禮拜目標/);
+ assert.match(await columns.nth(0).textContent(),/星期三/);
+ assert.match(await columns.nth(1).textContent(),/星期四/);
+ assert.match(await columns.nth(1).textContent(),/星期日/);
+ assert.equal(await page.locator('#liveTasks .weeklyTaskGroup').count(),8);
+ let a=await columns.nth(0).boundingBox(),b=await columns.nth(1).boundingBox();
+ assert.ok(Math.abs(a.y-b.y)<2 && b.x>a.x+a.width-2 && Math.abs(a.width-b.width)<3);
+ await page.setViewportSize({width:375,height:812});
+ a=await columns.nth(0).boundingBox();b=await columns.nth(1).boundingBox();
+ assert.ok(Math.abs(a.x-b.x)<2 && b.y>a.y+a.height-2);
+ assert.equal(await page.locator('#liveTasks input').count(),3);
+ assert.equal(await page.locator('#liveTasks .weeklyTaskGroup').count(),8);
+ assert.equal(await page.locator('#liveTasks').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
 });
 main().catch(error => { console.error(error); process.exitCode = 1; });

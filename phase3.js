@@ -401,7 +401,7 @@
     const plan=names?'今天的行程有'+names+(context.agenda.length>2?'等安排。':'。'):context.agenda?'今天的許願池沒有安排。':'今天的行程暫時未載入。';
     const progress=context.total?'即時任務已完成 '+context.done+'／'+context.total+' 項。':'今天沒有讀到即時待辦。';
     const ending=recovery?'先不急著完成任何事，妳可以慢慢休息。':context.done>0?'妳已經努力過了，記得也替自己留一點時間。':'想先從哪一件開始，還是先喘口氣，都由妳決定。';
-    return '保鏢小姐，'+plan+progress+ending;
+    return '保鏢小姐，'+plan+'\n'+progress+'\n'+ending;
   }
   function openTodayTalk() {
     const context=todayCompanionContext();
