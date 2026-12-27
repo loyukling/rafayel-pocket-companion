@@ -48,8 +48,10 @@ async function main() {
           return route.fulfill({headers,json:{success:true,links:{notion:'https://app.notion.com/p/mock-shared',dot:'https://chatgpt.com/dots/mock-shared'}}});
         }
         if(request.url().includes('/calendar-month?month=')){
-          const month=new URL(request.url()).searchParams.get('month');
-          return route.fulfill({headers,json:{success:true,month,entries:[{name:'MOCK_PRIVATE_AGENDA',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['work'],icon:{kind:'emoji',value:'🩵'}},{name:'Working',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['working'],icon:null}]}});
+          const params=new URL(request.url()).searchParams,month=params.get('month');
+          const entries=[{name:'MOCK_PRIVATE_AGENDA',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['work'],icon:{kind:'emoji',value:'🩵'}},{name:'Working',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['working'],icon:null}];
+          const months=params.get('window')==='13'?[{month,entries},{month:'2027-01',entries:[{name:'New Year (mock)',first:'2027-01-01',last:'2027-01-01',start:'2027-01-01',end:null,tags:['Holiday'],icon:null}]},{month:'2027-02',entries:[{name:'CNY (mock)',first:'2027-02-06',last:'2027-02-06',start:'2027-02-06',end:null,tags:['Holiday'],icon:null}]}]:undefined;
+          return route.fulfill({headers,json:{success:true,month,entries,months}});
         }
         if(request.url().includes('/memory')){
           if(request.method()==='PATCH'){const x=request.postDataJSON();if(x.epoch!==book.epoch)return route.fulfill({status:409,headers,json:{success:false}});if(x.action==='reset')book={days:0,lastDay:'',badges:0,epoch:book.epoch+1};else{book.days=1;book.lastDay='2026-12-25';book.badges|=x.badge;}}
@@ -313,7 +315,7 @@ test('Individual link paste persists across app reload and compact viewport stay
   assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
 });
 test('Initial unlock reveals calendar and tasks together after delayed month response',async({page,has})=>{
-  let respond;await page.route(/\/calendar-month\?month=2026-12$/,route=>{if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'}});respond=route;});
+  let respond;await page.route(/\/calendar-month\?month=2026-12(?:&window=13)?$/,route=>{if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'}});respond=route;});
   await page.locator('#companionKey').fill(fakeKey);await page.locator('#unlock button').click();
   await page.waitForFunction(()=>document.querySelector('#notionState').textContent.includes('同步中'));
   for(let i=0;i<30&&!respond;i++)await new Promise(r=>setTimeout(r,30));
@@ -349,6 +351,12 @@ test('Shared links and today calendar require the same key; lock removes private
   assert.equal(calendarReads,0);
   assert.equal(await page.locator('.p3notionChip').count(),2);
   assert.equal(await page.locator('#p3yearDetails').getAttribute('data-private-calendar'),'on');
+  // The next year's holiday cards are already loaded from the initial snapshot.
+  const initialReads=calendarReads;
+  await page.locator('#p3next').click();await has('#p3calendar','New Year (mock)');
+  await page.locator('#p3next').click();await has('#p3calendar','CNY (mock)');
+  await page.locator('#p3today').click();await has('#p3calendar','MOCK_PRIVATE_AGENDA');
+  assert.equal(calendarReads,initialReads);
   // A newly visited month is loaded once, returning to a viewed month makes no new request.
   await page.locator('#p3prev').click();
   await has('#p3calendar','MOCK_PRIVATE_AGENDA');

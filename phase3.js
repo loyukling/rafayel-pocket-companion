@@ -141,6 +141,7 @@
   window.addEventListener('rafayel:calendar-month',event=>{
     const value=event.detail;
     if(!value||value.month!==calendarMonthKey()||!Array.isArray(value.entries))return;
+    if(Array.isArray(value.months)&&value.months.length<=13){for(const bucket of value.months){if(typeof bucket?.month==='string'&&/^20[0-9]{2}-(?:0[1-9]|1[0-2])$/.test(bucket.month)&&Array.isArray(bucket.entries))privateMonthCache.set(bucket.month,bucket.entries)}}
     privateMonthCache.set(value.month,value.entries);
     selectPrivateMonth(value.month);
     lastDiaryPaint='';showYear();
