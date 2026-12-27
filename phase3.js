@@ -225,15 +225,63 @@
     if (!storageAvailable) setText('p3privacy', '瀏覽器目前無法保存統計，僅於此頁暫存。不保存 Notion 任務內容或金鑰。');
     else setText('p3privacy', '日誌只保存日期、計時與任務完成數；Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。');
   }
+  // Compose context-aware lines locally, without storing conversations or sending data to any model.
+  const usedLines=new Set();
+  let previousLine='';
+  const endings=[
+    '照妳自己的步調就好。','不用跟任何人比速度。','海風會陪妳慢慢走。','不必把今天塞得滿滿的。',
+    '做得到的那一步就很好。','給自己留一點空間吧。','別忘了妳也值得好好被照顧。','哼，先對自己溫柔一點啦。',
+    '不急，我們把事情一件件做。','舒服的節奏比趕進度重要。','小小的進展也是進展。','今天不完美也沒關係。',
+    '累了就停一停，不需要硬撐。','保鏢小姐，記得留點力氣給自己。','呼吸一下，先別急著想下一步。'
+  ];
+  const gentle=[
+    '保鏢小姐，先把自己照顧好。','今天可以只是安靜地待一會兒。','要休息就休息，沒人規定妳一定得忙。',
+    '海裡的小魚也需要停下來喘口氣。','把待辦先放在礁石旁邊吧。','今天不是比賽，妳不用拿滿分。',
+    '哼，別把休息當成偷懶啦。','先喝口水，讓肩膀放鬆一些。'
+  ];
+  const reminders=[
+    '已經專注一陣子了，先伸伸懶腰。','保鏢小姐，該讓眼睛看一看遠方了。','喝杯水吧，這幾分鐘留給妳。',
+    '差不多該讓腦袋放個小假囉。','先離開螢幕一下，動動肩膀。','哼，專注很厲害，休息也要認真。',
+    '先到海邊散個心，再回來也不遲。','不用一直維持專注，停一會兒吧。'
+  ];
+  const idle=[
+    '保鏢小姐，今天想從哪裡開始呢？','今天的海很平靜，挑件想做的小事就好。','先花一分鐘整理自己的想法吧。',
+    '哼，今天又見到妳啦。','讀書也好、工作也好，先挑一件最重要的。','如果還不知道想做什麼，就先坐一會兒。',
+    '今天的第一步可以很小。','讓妳的小窩先陪妳暖個機吧。'
+  ];
+  const free=[
+    '清單空空的，正好放鬆一下。','難得沒有待辦擠著妳。','今天可以留一點時間給喜歡的事。',
+    '海風正好，先慢慢享受這一刻。','哼，清單不用一天到晚填滿啦。','既然沒看到待辦，不妨喝杯茶。',
+    '把這段空白時間留給自己吧。','空出來的時間也是很珍貴的。'
+  ];
+  const finished=[
+    '全部任務完成啦，保鏢小姐，做得不錯嘛！','今天的清單已經清空，可以鬆一口氣了。','哼，這份努力值得一朵浪花。',
+    '任務都收好了，接下來換妳自己休息。','今天有好好完成想做的事呢。','把這些成就記在心裡，別急著加新任務。',
+    '妳已經很努力了，今天可以安心收尾。','任務完成了，現在就把時間留給自己吧。'
+  ];
+  const restOpen=[
+    '休息好了？那就慢慢回來吧。','歡迎回來，保鏢小姐。','剛剛的時間留給自己，很值得。',
+    '哼，休息完不代表要立刻衝刺喔。','讓自己先活動一下，再決定下一步。','想重新開始的話，先挑一件簡單的事。',
+    '回來啦？先確認自己現在舒服不舒服。','如果還想休息，也完全沒關係。','準備好了再出發，海潮不趕時間。',
+    '先給自己一個喘息後的小微笑吧。','就把剛才的休息當成補充能量。','慢慢收起休息的節奏，別一下子把自己逼太緊。'
+  ];
+  function varied(openings, closes=endings) {
+    const all=openings.flatMap(a=>closes.map(b=>a+' '+b));
+    let choices=all.filter(x=>x!==previousLine&&!usedLines.has(x));
+    if(!choices.length){for(const x of all)usedLines.delete(x);choices=all.filter(x=>x!==previousLine);}
+    const line=(choices.length?choices:all)[Math.floor(Math.random()*(choices.length||all.length))];
+    usedLines.add(line);previousLine=line;return line;
+  }
   function contextual() {
-    if (recovery) return '保鏢小姐，今天先把自己照顧好。想休息就休息，任務不必急著完成。';
-    if (reminded) return '保鏢小姐，先喝水、伸伸懶腰吧。海又不會跑掉。';
-    if (syncState === 'failed') return 'Notion 暫時沒有更新成功。別急，等連線恢復再看進度吧。';
-    if (!current) return '今天想做什麼？挑件小事慢慢來，我陪妳。';
-    if (!current.total) return '清單空空的，正好留點時間給自己。';
-    if (current.completed === current.total) return '全部完成啦？哼，不愧是我的保鏢小姐！今天可以安心歇歇了。';
-    if (!current.completed) return '還有 ' + current.total + ' 項任務呢。先挑最重要的一件，別急著全做完。';
-    return '已經完成 ' + current.completed + ' 項，還有 ' + (current.total - current.completed) + ' 項。照妳自己的步調來就好。';
+    if (recovery) return varied(gentle);
+    if (reminded) return varied(reminders);
+    if (syncState === 'failed') return varied(['Notion 暫時沒有更新成功。','清單暫時連不上，先不用急。','妳的任務資料尚未刷新。','連線等一下再看看就好。'],endings);
+    if (!current) return varied(idle);
+    if (!current.total) return varied(free);
+    if (current.completed === current.total) return varied(finished);
+    const done=current.completed,left=current.total-done;
+    if (!done) return varied(['清單上還有 '+left+' 項，先挑一件開始。','保鏢小姐，'+left+' 項不用一次做完。','今天的 '+left+' 項任務可以慢慢拆開。','先從 '+left+' 項裡選最重要的一件吧。','清單等著妳，不需要一口氣趕完。','先想想今天最想完成哪一件。','還有 '+left+' 項，別急著全都處理。','一件一件來，先做容易開始的那個。']);
+    return varied(['已經完成 '+done+' 項，還有 '+left+' 項。','今天的 '+done+' 項成果很值得肯定。','又往前走了 '+done+' 小步，剩下的慢慢來。','哼，'+done+' 項已經搞定啦。','還有 '+left+' 項，先看看哪一件最重要。','妳已經完成 '+done+' 項任務，喘口氣也可以。','別小看已完成的 '+done+' 項喔。','清單正在變短，妳的努力都算數。']);
   }
   function talk() { message(contextual()); }
   function celebrate(count) {
@@ -319,7 +367,7 @@
   function rested() {
     elapsed = 0;
     reminded = false;
-    message('休息好了？那就照妳自己的步調來。');
+    message(varied(restOpen));
     window.dispatchEvent(new Event('rafayel:rested'));
   }
   window.addEventListener('rafayel:focus', event => {
