@@ -75,10 +75,21 @@
   }
   function keyFromSession(){try{return sessionStorage.getItem(SESSION_KEY)||''}catch{return ''}}
   function safeRemote(row){return row&&jDate(row.date)&&jKey(row.key)&&typeof row.visited==='boolean'&&jFields.every(k=>Number.isSafeInteger(row[k])&&row[k]>=0&&row[k]<=86400);}
+  function monthlySummary(days,year,currentMonth){
+    const months=Array.from({length:12},()=>({days:0,study:0,work:0,rest:0,recorded:false}));
+    for(const row of days){
+      const m=months[Number(row.date.slice(5,7))-1];if(!m)continue;
+      m.recorded=true;m.days+=row.visited?1:0;
+      for(const k of ['study','work','rest'])m[k]+=row[k];
+    }
+    const totals={days:0,study:0,work:0,rest:0};
+    for(const m of months)for(const k of Object.keys(totals))totals[k]+=m[k];
+    const duration=x=>{const min=Math.floor(x/60);return min>=60?Math.floor(min/60)+' 小時 '+(min%60)+' 分':min+' 分';};
+    const cells=m=>[m.days+' 天',duration(m.study),duration(m.work),duration(m.rest)];
+    return {summary:year+' 年｜每月陪伴紀錄',rows:months.map((m,i)=>[String(i+1)+' 月',...(m.recorded?cells(m):['—','—','—','—'])]),review:currentMonth===12?year+' 年度回顧（截至今日）｜陪伴 '+totals.days+' 天 · 讀書 '+duration(totals.study)+' · 工作 '+duration(totals.work)+' · 休息 '+duration(totals.rest):''};
+  }
   function showYear(){
-    if(!id('p3yearDetails')?.open)return;
-    const year=String(id('p3year').value),month=String(id('p3month').value);
-    if(!/^20\d\d$/.test(year))return;
+    const now=new Date(),year=String(now.getFullYear());
     const combined=new Map();
     for(const row of [...remoteDiary,...Object.values(diary).map(snapshot)]){
       if(!row.date.startsWith(year+'-'))continue;
@@ -87,25 +98,22 @@
     }
     const byDay=new Map();
     for(const row of combined.values()){
-      const total=byDay.get(row.date)||{date:row.date,visited:false,study:0,work:0,rest:0,other:0,tasks:0,sessions:0};
-      total.visited||=row.visited;
-      for(const k of ['study','work','rest','other','sessions'])total[k]+=row[k];
-      // The same Notion task may be observed from several browsers; use the higher daily count.
-      total.tasks=Math.max(total.tasks,row.tasks);byDay.set(row.date,total);
+      const total=byDay.get(row.date)||{date:row.date,visited:false,study:0,work:0,rest:0};
+      total.visited||=row.visited;for(const k of ['study','work','rest'])total[k]+=row[k];
+      byDay.set(row.date,total);
     }
-    const days=[...byDay.values()].sort((a,b)=>b.date.localeCompare(a.date));
-    const totals={study:0,work:0,rest:0,other:0,tasks:0,sessions:0};
-    for(const row of days)for(const k of jFields)totals[k]+=row[k];
-    const minutes=x=>Math.floor(x/60);
-    const display=days.filter(x=>month==='0'||x.date.slice(5,7)===month);
-    const summary=year+' 年 · 陪伴 '+days.filter(x=>x.visited).length+' 天 · 讀書 '+minutes(totals.study)+' 分 · 工作 '+minutes(totals.work)+' 分 · 休息 '+minutes(totals.rest)+' 分 · 未分類專注 '+minutes(totals.other)+' 分 · 完成專注 '+totals.sessions+' 時段 · 任務觀察 '+totals.tasks+' 次';
-    const lines=display.map(x=>x.date+'｜讀書 '+minutes(x.study)+' 分 · 工作 '+minutes(x.work)+' 分 · 休息 '+minutes(x.rest)+' 分 · 未分類 '+minutes(x.other)+' 分 · 專注 '+x.sessions+' 段 · 任務 '+x.tasks+' 次');
-    const sig=summary+'|'+lines.join('\n')+'|'+journalStatus;
+    const view=monthlySummary([...byDay.values()],year,now.getMonth()+1);
+    const sig=JSON.stringify(view)+'|'+journalStatus;
     if(sig===lastDiaryPaint)return;lastDiaryPaint=sig;
-    setText('p3yearSummary',summary);setText('p3journalStatus',journalStatus);
+    setText('p3yearSummary',view.summary);setText('p3journalStatus',journalStatus);setText('p3review',view.review);
     const root=id('p3journalRows');root.replaceChildren();
-    if(!lines.length){const p=document.createElement('p');p.textContent='這段期間還沒有紀錄。';root.append(p);}
-    else for(const line of lines){const p=document.createElement('p');p.textContent=line;root.append(p);}
+    for(const values of view.rows){
+      const tr=document.createElement('tr');
+      for(const [i,value] of values.entries()){
+        const td=document.createElement(i===0?'th':'td');if(i===0)td.scope='row';td.textContent=value;td.style.padding='0.3em 0.15em';tr.append(td);
+      }
+      root.append(tr);
+    }
   }
   async function syncJournal(force=false,readYear=false){
     const key=keyFromSession();
@@ -125,8 +133,8 @@
         if(!res.ok||!reply.success||!safeRemote(reply.entry)||reply.entry.date!==data.date||reply.entry.key!==data.key)throw Error('sync failed');
         row.uploaded=signature;journalPersist(true);
       }
-      if((readYear||id('p3yearDetails')?.open)&&generation===journalGeneration&&!controller.signal.aborted){
-        const year=String(id('p3year').value);
+      if(generation===journalGeneration&&!controller.signal.aborted){
+        const year=String(new Date().getFullYear());
         if(/^20\d\d$/.test(year)){
           const res=await fetch(JOURNAL_URL+'?year='+year,{headers,cache:'no-store',credentials:'omit',signal:controller.signal});
           const reply=await res.json();
@@ -144,14 +152,8 @@
   let active = null, selectedMode = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
-  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><details id="p3yearDetails"><summary>🌊 年度陪伴日誌</summary><p><label>年份 <input id="p3year" type="number" min="2000" max="2099" step="1"></label> <label>月份 <select id="p3month"><option value="0">全年</option><option value="01">1 月</option><option value="02">2 月</option><option value="03">3 月</option><option value="04">4 月</option><option value="05">5 月</option><option value="06">6 月</option><option value="07">7 月</option><option value="08">8 月</option><option value="09">9 月</option><option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option></select></label></p><p id="p3yearSummary"></p><p id="p3journalStatus" role="status"></p><button type="button" id="p3journalRefresh">同步日誌</button><div id="p3journalRows" style="max-height:18rem;overflow:auto;overflow-wrap:anywhere"></div><p><small>陪伴日為小窩有開啟的日期，不是通話時長；只顯示實際紀錄，舊專注無法分辨的部分列為未分類。</small></p></details><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 解鎖後自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
+  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><p id="p3yearSummary"></p><table style="width:100%;table-layout:fixed;text-align:center;font-size:0.9em;overflow-wrap:anywhere"><thead><tr><th scope="col">月份</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table><p id="p3review"></p><p id="p3journalStatus" role="status"></p><p><small>陪伴以小窩開啟的日期計算；— 表示尚無紀錄。解鎖 Notion 後自動同步。</small></p></div><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 解鎖後自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
   id('clock').closest('section').after(panel);
-  id('p3year').value=String(new Date().getFullYear());
-  id('p3month').value='0';
-  id('p3yearDetails').addEventListener('toggle',()=>{showYear();if(id('p3yearDetails').open)void syncJournal(true,true);});
-  id('p3year').onchange=()=>{remoteDiary=[];showYear();void syncJournal(true,true);};
-  id('p3month').onchange=showYear;
-  id('p3journalRefresh').onclick=()=>{if(!journalUnlocked)journalStatus='請先解鎖 Notion；本機紀錄仍保留。';showYear();void syncJournal(true,true);};
 
   function setText(name, value) {
     const output = id(name);
