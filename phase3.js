@@ -173,7 +173,7 @@
     setText('p3todayAgendaStatus',privateMonthCache.has(month)?'暫時無法更新許願池，保留本次解鎖已載入的行程。':'暫時無法讀取許願池，將自動再試。');showYear();
   });
   window.addEventListener('rafayel:calendar-clear',()=>{
-    privateMonthCache.clear();privateMonth='';privateEvents=[];privateCalendarReady=false;paintedPrivateMonth='';paintedPrivateEvents=null;
+    privateMonthCache.clear();lastAgendaSample=null;privateMonth='';privateEvents=[];privateCalendarReady=false;paintedPrivateMonth='';paintedPrivateEvents=null;
     delete id('p3yearDetails').dataset.privateCalendar;
     id('p3todayAgendaRows').replaceChildren();id('p3todayAgendaStatus').textContent='';id('p3todayAgenda').hidden=true;
     if(privateDialogue)message('私人行程已收起。今天想聊什麼，都可以慢慢來。');
@@ -393,12 +393,48 @@
     const progress=todayProgress||current;
     return {agenda, done:progress?.completed||0, total:progress?.total||0};
   }
-  function agendaNames(entries) {
-    return [...new Set(entries.map(eventName).map(n=>n.replace(/\s+/g,' ').trim()).filter(Boolean))].slice(0,2).map(n=>'「'+(n.length>60?n.slice(0,57)+'…':n)+'」').join('、');
+  // Randomly pick a real scheduled activity, not a focus-mode card generated
+  // by the companion. User-owned titles stay in page memory and are rendered
+  // as text, never sent to an external model or saved in conversation history.
+  let lastAgendaSample=null;
+  function isFocusModeCard(e) {
+    const title=String(e?.name||'').trim().toLowerCase();
+    return ['working','studying','resting','工作','讀書','休息'].includes(title) ||
+      (Array.isArray(e?.tags)&&e.tags.some(tag=>Object.hasOwn(modeNames,String(tag).toLowerCase())));
+  }
+  function randomAgendaLine(context) {
+    if(!Array.isArray(context.agenda))return '今天的行程暫時未載入，先照妳的步調來。';
+    const available=[...new Set(context.agenda.filter(e=>!isFocusModeCard(e)).map(eventName).map(n=>n.replace(/\s+/g,' ').trim()).filter(Boolean))];
+    if(!available.length){lastAgendaSample=null;return '今天沒有其他已安排的活動，這段時間可以留給自己。';}
+    const date=day();
+    const candidates=available.length>1&&lastAgendaSample?.date===date?available.filter(n=>n!==lastAgendaSample.name):available;
+    const name=candidates[Math.floor(Math.random()*candidates.length)];
+    if(!name)return '今天可以照妳自己舒服的節奏安排。';
+    lastAgendaSample={date,name};
+    const label='「'+(name.length>70?name.slice(0,67)+'…':name)+'」';
+    const phrases=recovery?[
+      '今天有'+label+'的安排，想放慢也沒關係。'
+    ]:/github|project|command center|專案|github/i.test(name)?[
+      '今天有'+label+'的安排，留下清楚的一點進度就很好。',
+      '今天有'+label+'，做完一個小步驟也算成果。'
+    ]:/uol|cisco|course|學習|考試|certification|研究/i.test(name)?[
+      '今天有'+label+'，挑一個最想弄懂的重點就好。',
+      '今天安排了'+label+'，慢慢把重點理清楚，不用一口氣全完成。'
+    ]:/ballet|exercise|運動|skincare|self care|保養/i.test(name)?[
+      '今天有'+label+'，把這段時間當作照顧自己的小儀式吧。',
+      '今天安排了'+label+'，記得選舒服的節奏。'
+    ]:/medium|youtube|article|創作|writing/i.test(name)?[
+      '今天有'+label+'，把想到的小靈感留下來就很好。',
+      '今天安排了'+label+'，不用追求完美，先享受創作。'
+    ]:[
+      '今天有'+label+'的安排，替自己留一點舒服的時間。',
+      '今天安排了'+label+'，慢慢來就好。',
+      '看到今天有'+label+'，希望妳過得順順利利。'
+    ];
+    return phrases[Math.floor(Math.random()*phrases.length)];
   }
   function todayReflection(context) {
-    const names=context.agenda&&agendaNames(context.agenda);
-    const plan=names?'今天的行程有'+names+(context.agenda.length>2?'等安排。':'。'):context.agenda?'今天的許願池沒有安排。':'今天的行程暫時未載入。';
+    const plan=randomAgendaLine(context);
     const progress=context.total?'即時任務已完成 '+context.done+'／'+context.total+' 項。':'今天沒有讀到即時待辦。';
     const ending=recovery?'先不急著完成任何事，妳可以慢慢休息。':context.done>0?'妳已經努力過了，記得也替自己留一點時間。':'想先從哪一件開始，還是先喘口氣，都由妳決定。';
     return '保鏢小姐，'+plan+'\n'+progress+'\n'+ending;
@@ -422,8 +458,7 @@
     const context=todayCompanionContext();
     if(!context)return varied(restOpen,['想繼續、再休息一下，或什麼都不做，都可以。','妳自己決定下一步，不用急。']);
     const progress=context.done>0?'妳剛才的努力值得肯定：即時任務已完成 '+context.done+'／'+context.total+' 項。':'休息本身就值得肯定，不需要先完成任務才可以休息。';
-    const names=context.agenda&&agendaNames(context.agenda);
-    return '歡迎回來，保鏢小姐。'+progress+'\n'+(names?'今天的行程包含'+names+'，不用急著趕。':'今天可以按自己舒服的節奏安排。')+'\n'+'想繼續工作、讀書，或再休息一會兒，都由妳決定。';
+    return '歡迎回來，保鏢小姐。'+progress+'\n'+randomAgendaLine(context)+'\n'+'想繼續工作、讀書，或再休息一會兒，都由妳決定。';
   }
   function celebrate(count) {
     stats.completed += count;
@@ -475,7 +510,7 @@
     previous = null;
     current = null;todayProgress=null;
     syncState = 'locked';
-    closeTalkChoices();journalUnlocked=false;journalGeneration++;journalAbort?.abort();journalAbort=null;journalBusy=false;remoteDiary=[];lastJournalRequest=0;journalStatus=journalSync?'本機紀錄':'日誌雲端同步已停用';
+    lastAgendaSample=null;closeTalkChoices();journalUnlocked=false;journalGeneration++;journalAbort?.abort();journalAbort=null;journalBusy=false;remoteDiary=[];lastJournalRequest=0;journalStatus=journalSync?'本機紀錄':'日誌雲端同步已停用';
     message('陪伴已鎖定。想聊天的時候，我就在這裡。');
     showYear();
     paint();

@@ -491,4 +491,20 @@ test('Notion weekday cards match desktop columns and stack on narrow screens',as
  assert.equal(await page.locator('#liveTasks .weeklyTaskGroup').count(),8);
  assert.equal(await page.locator('#liveTasks').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
 });
+
+test('Random activity replies and top lock-first control order',async({page,has,login})=>{
+ await login();
+ assert.equal(await page.evaluate(()=>!!(document.querySelector('#lockNotion').compareDocumentPosition(document.querySelector('#refreshNotion'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+ await page.evaluate(()=>{
+  const date='2026-12-25',make=(name,tags)=>({name,tags,first:date,last:date,start:date,end:null,icon:null});
+  window.dispatchEvent(new CustomEvent('rafayel:calendar-month',{detail:{month:'2026-12',entries:[make('Ordinary GitHub project',['GitHub']),make('Ordinary Ballet class',['Exercise']),make('Working',['working']),make('Resting',['resting']),make('Studying',['studying'])]}}));
+ });
+ await page.locator('#p3talk').click();
+ let first=(await page.locator('#p3dialogue').textContent()).split('\n');assert.equal(first.length,3);assert.match(first[0],/Ordinary (GitHub project|Ballet class)/);
+ await page.locator('#p3talk').click();
+ let next=(await page.locator('#p3dialogue').textContent()).split('\n');assert.match(next[0],/Ordinary (GitHub project|Ballet class)/);assert.notEqual(first[0].includes('GitHub'),next[0].includes('GitHub'));
+ await page.locator('#p3rest').click();
+ const rest=(await page.locator('#p3dialogue').textContent()).split('\n');assert.equal(rest.length,3);assert.equal(rest[1].includes('GitHub'),first[0].includes('GitHub'));assert.doesNotMatch(rest[1],/Working|Resting|Studying/);
+ await page.locator('#lockNotion').click();assert.doesNotMatch(await page.locator('#p3dialogue').textContent(),/Ordinary/);
+});
 main().catch(error => { console.error(error); process.exitCode = 1; });

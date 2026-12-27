@@ -754,3 +754,17 @@ test('Private entry restores both links even if embedded webview link storage is
  assert.equal(app.id('notionUrl').value,notion);assert.equal(app.id('dotUrl').value,dot);
  app.id('clearLinks').onclick();assert.equal(app.id('notionUrl').value,'');assert.equal(app.id('dotUrl').value,'');
 });
+
+test('Random daily and rest reflections select ordinary today activities only, without immediate repeats or persistence',async()=>{
+ const app=setup();await app.login();await app.flush();
+ const d='2026-12-25',entry=(name,tags,first=d)=>({name,tags,first,last:first,start:first,end:null,icon:null});
+ const entries=[entry('Ordinary GitHub project',['GitHub']),entry('Ordinary Ballet class',['Exercise']),entry('Working',['working']),entry('Studying',['studying']),entry('Resting',['resting']),entry('Other day event',['work'],'2026-12-26')];
+ app.window.dispatchEvent({type:'rafayel:calendar-month',detail:{month:'2026-12',entries}});
+ const choose=()=>{app.id('p3talk').onclick();let a=app.id('p3dialogue').textContent.split('\n');assert.equal(a.length,3);assert.match(a[0],/Ordinary (GitHub project|Ballet class)/);assert.doesNotMatch(a[0],/Working|Studying|Resting|Other day event/);return a[0].includes('GitHub')?'GitHub':'Ballet'};
+ const first=choose(),second=choose();assert.notEqual(first,second);
+ app.id('p3rest').onclick();let rest=app.id('p3dialogue').textContent.split('\n');assert.equal(rest.length,3);assert.match(rest[1],/Ordinary (GitHub project|Ballet class)/);assert.equal(rest[1].includes('GitHub')?'GitHub':'Ballet',first);
+ app.window.dispatchEvent({type:'rafayel:calendar-month',detail:{month:'2026-12',entries:entries.slice(2,5)}});
+ app.id('p3talk').onclick();assert.match(app.id('p3dialogue').textContent,/沒有其他已安排的活動/);assert.doesNotMatch(app.id('p3dialogue').textContent,/Working|Studying|Resting/);
+ app.id('lockNotion').onclick();await app.flush();assert.doesNotMatch(app.id('p3dialogue').textContent,/Ordinary/);
+ assert.equal([...app.data.local.values()].some(x=>x.includes('Ordinary GitHub project')||x.includes('Ordinary Ballet class')),false);
+});
