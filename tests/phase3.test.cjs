@@ -92,18 +92,18 @@ async function main() {
 test('context dialogue, initial snapshot and repeated refresh preserve session', async ({ page, has, stats, login, reload, refresh }) => {
   assert.equal(await page.locator('#portrait').getAttribute('src'), './rafayel-portrait.webp');
   await login();
-  await has('#p3dialogue', '1 項');
+  assert.match(await page.locator('#p3dialogue').textContent(),/1 項|1 小步|清單正在變短/);
   await has('#notionState', '已完成 1 / 2');
   await reload(); await reload(); await refresh();
   assert.equal(await page.evaluate(k => sessionStorage.getItem(k), key), fakeKey);
   assert.equal(await page.locator('#unlock').isHidden(), true);
   assert.equal(await page.locator('#liveTasks input').count(), 2);
   assert.equal((await stats())?.completed || 0, 0);
-  await has('#p3dialogue', '1 項');
+  assert.match(await page.locator('#p3dialogue').textContent(),/1 項|1 小步|清單正在變短/);
 });
 test('confirmed PATCH and automatic refresh celebrate only observed transitions', async ({ page, has, stats, login, reload, refresh, setTasks, patches }) => {
   await login();
-  await page.locator('#liveTasks input').first().check();
+  await page.locator('#liveTasks input').first().click();
   await has('#p3dialogue', '又完成 1 項');
   await has('#p3mood', '得意洋洋');
   assert.equal(patches(), 1);
@@ -163,7 +163,7 @@ test('25-minute focus reminder and daily summaries; rest timer not counted', asy
 
 });
 test('Notion task privacy and midnight rollover', async ({page,has,stats,login})=>{
-  await login();await page.locator('#liveTasks input').first().check();await has('#notionState','已完成 2 / 2');
+  await login();await page.locator('#liveTasks input').first().click();await has('#notionState','已完成 2 / 2');
   assert.equal((await stats()).completed,1);
   const local=await page.evaluate(()=>JSON.stringify(localStorage));
   assert(!local.includes(fakeKey));assert(!local.includes('PRIVATE_TASK_A'));

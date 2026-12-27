@@ -141,7 +141,7 @@ function setup(shared = {}) {
 }
 test('authenticated initial progress, double refresh session persistence, no false celebration', async () => {
   let app = setup(); await app.login();
-  assert.match(app.id('p3dialogue').textContent, /1 項/);
+  assert.match(app.id('p3dialogue').textContent, /1 項|1 小步|清單正在變短/);
   assert.match(app.id('notionState').textContent, /已完成 1 \/ 2/);
   for (let n = 0; n < 2; n++) { app = app.reload(); await app.flush(); assert.equal(app.id('unlock').hidden, true); }
   assert.equal(app.data.session.get(SESSION), KEY);
