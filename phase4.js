@@ -119,7 +119,7 @@
     <h3>海洋紀念冊 · 親密陪伴</h3>
     <p id="p4affinity"></p><p id="p4milestone"></p><p id="p4badges"></p>
     <details><summary>個人陪伴設定與記憶</summary>
-      <p>對話風格：<strong id="p4style">傲嬌碎嘴魚</strong> · 畫室裡的海風、俏皮與關心</p><p><label>今天的心情（僅本頁） <select id="p4moodChoice"><option value="">清除心情（不記錄）</option><option value="skip">不想回答</option><option value="good">還不錯</option><option value="normal">普普通通</option><option value="tired">有點累</option><option value="stress">壓力有點大</option></select></label></p><p><button type="button" id="p4moodSave" disabled>儲存本次心情至私人 Notion</button></p><p id="p4moodSaveStatus" role="status"></p><p id="p4moodAdvice" hidden></p><a id="p4stressGuide" href="https://www.healthhub.sg/well-being-and-lifestyle/mental-wellness/beatstressguide" target="_blank" rel="noopener noreferrer" hidden>HealthHub 紓壓指引 ↗</a>
+      <p>對話風格：<strong id="p4style">傲嬌碎嘴魚</strong> · 畫室裡的海風、俏皮與關心</p><p><label>今天的心情（僅本頁） <select id="p4moodChoice"><option value="">清除心情（不記錄）</option><option value="skip">不想回答</option><option value="good">還不錯</option><option value="normal">普普通通</option><option value="tired">有點累</option><option value="stress">壓力有點大</option></select></label></p><p><button type="button" id="p4moodSave" disabled>儲存本次心情至私人 Notion</button></p><p id="p4moodSaveStatus" role="status"></p><p id="p4moodAdvice" hidden></p>
       <p>自動日常陪伴：<strong id="p4routine"></strong></p>
       <p id="p4routineReason" role="status"></p>
       <p><small id="p4aiStatus" role="status"></small></p>
@@ -608,7 +608,7 @@
     setText('p4greeting',greeting);
     setText('p4dialogue', respond());
     id('p4moodSave').disabled=!selectedFeeling||taskState==='unknown'||moodConnection!=='ready'||!!moodWrite||moodRecorded;
-    id('p4moodAdvice').hidden=selectedFeeling!=='stress';id('p4stressGuide').hidden=selectedFeeling!=='stress';
+    id('p4moodAdvice').hidden=selectedFeeling!=='stress';
     setText('p4moodAdvice',selectedFeeling!=='stress'?'':frequentStress?'最近幾天有反覆記下壓力。保鏢小姐，今天先減少一件非必要的事，留出休息和睡眠；也可以找信任的人聊聊。如果壓力持續或影響生活，考慮尋求專業支持。這不是診斷。':'哼，先放下畫筆吧。試著慢慢呼吸、喝口水，離開螢幕休息幾分鐘。不必硬撐。');
     setText('p4recoveryStatus', recovery ? '復原模式已開啟：畫筆先放一放，不催促完成任務。保留原本的專注計時、Notion 同步與統計。若需要，請自行暫停計時。' :
       '累了就將畫筆擱一擱，想休息時隨時開啟。');
