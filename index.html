@@ -191,7 +191,7 @@ button.p3calCell:hover,button.p3calCell:focus-visible{background:rgba(162,185,23
 
 /* Discreet background-music control; muted preview, no audio connection yet. */
 body:not([data-p6-mini="on"]) main{position:relative}
-#musicToggle{position:absolute;top:clamp(12px,2vw,28px);right:clamp(12px,2vw,28px);width:15px;height:15px;display:grid;place-items:center;padding:0;margin:0;border:0;border-radius:50%;background:rgba(220,215,241,.65);color:#34425c;opacity:1;cursor:default;z-index:2}
+#musicToggle{position:absolute;top:clamp(12px,2vw,28px);right:clamp(12px,2vw,28px);width:15px;height:15px;min-width:15px;min-height:15px;display:grid;place-items:center;padding:0;margin:0;border:0;border-radius:50%;background:rgba(220,215,241,.65);color:#34425c;opacity:1;cursor:default;z-index:2}
 #musicToggle svg{display:block;width:11px;height:11px}
 body[data-p6-mini="on"] #musicToggle{display:none}
 body:not([data-p6-mini="on"]) main>h1{padding-inline-end:20px}
