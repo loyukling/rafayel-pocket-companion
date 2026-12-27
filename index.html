@@ -101,6 +101,11 @@ body:not([data-p6-mini="on"]) main>section{min-width:0;overflow-wrap:anywhere}
   body:not([data-p6-mini="on"]) main>section[data-p6-panel="focus"]{text-align:center;align-self:stretch;align-content:center}
   body:not([data-p6-mini="on"]) main>section[data-p6-panel="focus"] button{display:inline-block}
 }
+/* Private companion and live tasks share identical outer dimensions in all states. */
+#p4NotionPair{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:12px;margin:16px 0;min-width:0;align-items:stretch}
+#p4NotionPair>section{margin:0;min-width:0;align-self:stretch;overflow-wrap:anywhere}
+@media(min-width:800px){#p4NotionPair{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}}
+body[data-p6-mini="on"] #p4NotionPair{display:none!important}
 /* Compact ocean calendar: a fixed six-week footprint, with December's yearly table in the same space. */
 .p3calendarFrame{height:clamp(23rem,47vw,29rem);width:100%;border:1px solid rgba(122,147,202,.45);border-radius:14px;overflow:hidden;background:rgba(225,235,255,.16)}
 #p3calendar:not([hidden]){width:100%;height:100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:1.7rem repeat(6,minmax(0,1fr));gap:0}
@@ -308,7 +313,7 @@ body #p3todayAgenda[hidden]{display:none!important}#p3todayAgenda{margin:10px 0 
     if(ok){if(sharedReady){for(const field of fields){const value=cloud[field.type]||'';saved[field.key]=value;$(field.input).value=value;render(field,value)}status('已清除本機設定；私人共用連結仍保留。')}else{apply();status('已清除本機連結。')}}
   };
 })();</script><script src="./phase3.js?v=1042"></script><script src="./phase4.js?v=1031"></script><script>
-(()=>{const section=document.createElement('section');section.innerHTML='<h2>Notion 即時任務</h2><form id="unlock"><input id="companionKey" aria-label="Companion Key" type="password" autocomplete="off" placeholder="輸入 Companion Key" required><button>解鎖並同步</button></form><button id="refreshNotion" disabled>重新整理</button><button id="lockNotion" type="button">🔒 鎖定陪伴 · Lock Companion</button><p id="notionState" role="status">尚未連線</p><small>每 15 秒自動同步（頁面可見時）。金鑰暫存於此分頁；鎖定可清除金鑰。</small><progress id="notionProgress" max="100" value="0" style="width:100%"></progress><div id="liveTasks"></div>';document.querySelector('main').insertBefore(section,document.getElementById('linkSettings').closest('section'));
+(()=>{const section=document.createElement('section');section.innerHTML='<h2>Notion 即時任務</h2><form id="unlock"><input id="companionKey" aria-label="Companion Key" type="password" autocomplete="off" placeholder="輸入 Companion Key" required><button>解鎖並同步</button></form><button id="refreshNotion" disabled>重新整理</button><button id="lockNotion" type="button">🔒 鎖定陪伴 · Lock Companion</button><p id="notionState" role="status">尚未連線</p><small>每 15 秒自動同步（頁面可見時）。金鑰暫存於此分頁；鎖定可清除金鑰。</small><progress id="notionProgress" max="100" value="0" style="width:100%"></progress><div id="liveTasks"></div>';const host=document.querySelector('main'),privatePanel=document.getElementById('p4greeting')?.closest('section');if(privatePanel){const pair=document.createElement('div');pair.id='p4NotionPair';host.insertBefore(pair,privatePanel);pair.append(privatePanel,section);}else host.insertBefore(section,document.getElementById('linkSettings').closest('section'));
 const endpoint='https://rafayel-notion-api.krystaloyukling.workers.dev/tasks',el=id=>document.getElementById(id);const storageKey='rafayel-companion-session-v2';let key='',generation=0,busy=false,controller=null,verified=false,storageOK=true;try{key=sessionStorage.getItem(storageKey)||''}catch{storageOK=false}
 
 const privateEndpoint=endpoint.replace(/\/tasks$/,'');

@@ -26,6 +26,8 @@ No new paid APIs, embedded audio, or new 2.0 features.
 - Shared personal links are retrieved from a private authenticated backend after unlock; link inputs are saved independently and collapsed by default. No private URLs or secrets are published in source. The session key is unchanged.
 - The layout retains all calendar cards on small phone, tablet portrait/landscape and desktop widths, with wrapping titles, vertically growing rows and no automatic mini mode. Browser viewport simulations passed; actual device verification remains a separate acceptance step.
 
+- Private companion and live Notion tasks use matched panel dimensions even when either content expands; on narrow devices they stack without content clipping. Mini mode is unchanged.
+
 ## Features and architecture
 
 | Feature | Behaviour |

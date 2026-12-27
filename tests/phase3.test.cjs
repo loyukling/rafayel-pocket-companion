@@ -385,4 +385,16 @@ test('Unlock gates focus start write, deduplicates repeated starts and keeps cal
   assert.equal(await page.locator('#p3calendar .p3notionChip').count(),3);await has('#p3calendar','休息');
   await page.locator('#lockNotion').click();await reset.click();await start.click();assert.equal(writes.length,1);
 });
+test('Private companion and Notion panels stay equal with expanded content on all layouts',async({page,has,login,refresh,setTasks})=>{
+  const pair=page.locator('#p4NotionPair>section');assert.equal(await pair.count(),2);
+  async function equal(){const a=await pair.nth(0).boundingBox(),b=await pair.nth(1).boundingBox();assert(a&&b);assert(Math.abs(a.width-b.width)<1);assert(Math.abs(a.height-b.height)<1);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+  for(const [width,height] of [[1440,900],[1032,1376],[375,812]]){await page.setViewportSize({width,height});await equal();}
+  await login();await has('#p3calendar','MOCK_PRIVATE_AGENDA');
+  setTasks(Array.from({length:16},(_,i)=>({id:'task-'+i,name:'Sample task '+i,checked:false})));
+  await refresh();await has('#liveTasks','Sample task 15');
+  for(const [width,height] of [[1440,900],[1032,1376],[375,812]]){await page.setViewportSize({width,height});await equal();}
+  await pair.nth(0).locator('details').evaluate(el=>el.open=true);await equal();
+  await page.locator('#lockNotion').click();await equal();
+  await page.locator('#p6mini').click();assert.equal(await page.locator('#p4NotionPair').isVisible(),false);
+});
 main().catch(error => { console.error(error); process.exitCode = 1; });
