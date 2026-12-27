@@ -120,7 +120,7 @@ test('confirmed PATCH and automatic refresh celebrate only observed transitions'
   await login();
   await page.locator('#liveTasks input').first().click();
   await has('#p3dialogue', '又完成 1 項');
-  await has('#p3mood', '得意洋洋');
+  await page.waitForFunction(()=>document.getElementById('p3mood').dataset.visualMood==='proud');
   assert.equal(patches(), 1);
   assert.equal((await stats()).completed, 1);
   await refresh(); await reload();
@@ -158,7 +158,7 @@ test('failed sync is marked stale, 401/403 and manual lock clear session and Not
 test('25-minute focus reminder and daily summaries; rest timer not counted', async ({ page, has, stats }) => {
   await page.getByRole('button', { name: '讀書模式' }).click();
   await page.getByRole('button', { name: '開始', exact: true }).click();
-  await has('#p3mood', '認真陪讀');
+  await page.waitForFunction(()=>document.getElementById('p3mood').dataset.visualMood==='focus');
   await page.clock.fastForward(10 * 60 * 1000);
   await page.getByRole('button', { name: '暫停', exact: true }).click();
   const before = (await stats()).focus;
@@ -166,7 +166,7 @@ test('25-minute focus reminder and daily summaries; rest timer not counted', asy
   assert.equal((await stats()).focus, before);
   await page.getByRole('button', { name: '開始', exact: true }).click();
   await page.clock.fastForward(15 * 60 * 1000 + 1000);
-  await has('#p3mood', '關心妳');
+  await page.waitForFunction(()=>document.getElementById('p3mood').dataset.visualMood==='concern');
   await has('#p3dialogue', '25 分鐘');
   await has('#stats', '已完成專注時段：1');
   assert((await stats()).focus >= 1500 && (await stats()).focus < 1502);
@@ -192,14 +192,14 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   assert.equal(await page.locator('#p4feeling-tired').count(),0);
   assert.equal(await page.locator('#p4recovery').isChecked(), false);
   await page.locator('#p4recovery').check();
-  await has('#p3mood', '陪妳慢慢來');
+  await page.waitForFunction(()=>document.getElementById('p3mood').dataset.visualMood==='recovery');
   await has('#p4recoveryStatus', '復原模式已開啟');
   assert.equal(await page.evaluate(() => localStorage.getItem('rafayel-phase4-memory-v1')), null);
   assert.equal(await page.locator('#p4privacyNotice').isVisible(),false);
   await page.getByText('個人陪伴設定與記憶', { exact: true }).click();
   assert.equal(await page.locator('#p4privacyNotice').isVisible(),true);
   assert.equal(await page.locator('#p4style').textContent(),'傲嬌碎嘴魚');
-  assert.equal(await page.locator('select:not(#weekDay)').count(),0);
+  assert.equal(await page.locator('select:not(#weekDay):not(#p4moodChoice)').count(),0);
   assert.equal(await page.locator('#weekAdd').isVisible(),true);
   assert.equal(await page.locator('#p4routine-study').count(),0);
   assert.equal(await page.locator('#p4routine').getAttribute('data-mode'),'rest');

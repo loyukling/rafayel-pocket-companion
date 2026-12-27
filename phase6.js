@@ -14,11 +14,11 @@
   id('clock').closest('section').dataset.p6Panel = 'focus';
   const reduced = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   function text(name,value) { const el=id(name); if (el.textContent !== value) el.textContent=value; }
-  function setMood(mood) {
+  function setMood(mood,label) {
     const visual = Object.hasOwn(moodLabels,mood) ? mood : 'idle';
     if (portrait.dataset.mood && portrait.dataset.mood !== visual) cancelDialogue();
     portrait.dataset.mood = visual;
-    text('p6visualMood', '海洋心情 · '+moodLabels[visual]);
+    text('p6visualMood', '海洋心情 · '+(typeof label==='string'&&label?label:moodLabels[visual]));
   }
   function setPeriod() {
     const h = new Date().getHours();
@@ -94,7 +94,7 @@
     speak(id('p4recovery')?.checked?'comfort':'tap');
   };
   portrait.addEventListener('animationend',event=>{ if(event.animationName==='p6-tap') portrait.classList.remove('p6-tapped'); if(event.animationName==='p6-say-glow') portrait.classList.remove('p6-speaking'); });
-  window.addEventListener('rafayel:visual-mood',e=>setMood(e.detail?.mood));
+  window.addEventListener('rafayel:visual-mood',e=>setMood(e.detail?.mood,e.detail?.label));
   window.addEventListener('rafayel:focus',e=>{
     if(e.detail?.action==='start') activeFocus=true;
     if(['stop','finish','mode'].includes(e.detail?.action)) activeFocus=false;
@@ -142,7 +142,7 @@
   if (window.navigator?.serviceWorker && window.isSecureContext) {
     window.navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{ /* Page remains fully usable without SW. */ });
   }
-  setMood(id('p3mood').dataset.visualMood || 'idle');
+  setMood(id('p3mood').dataset.visualMood || 'idle',id('p3mood').dataset.visualLabel);
   setPeriod(); settings(); setMini(false); installedState();
   setInterval(tick,15000);
 })();

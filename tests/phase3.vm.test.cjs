@@ -174,7 +174,7 @@ test('PATCH, external changes and deduplication', async () => {
   const task = app.id('liveTasks').querySelectorAll('input')[0];
   task.checked = true; task.onchange(); await app.flush();
   assert.match(app.id('p3dialogue').textContent, /又完成 1 項/);
-  assert.match(app.id('p3mood').textContent, /得意洋洋/);
+  assert.equal(app.id('p3mood').dataset.visualMood,'proud');
   assert.equal(app.stats().completed, 1);
   assert.equal(app.data.requests.filter(r => r.method === 'PATCH' && r.url.endsWith('/tasks')).length, 1);
   await app.refresh(); app = app.reload(); await app.flush(); assert.equal(app.stats().completed, 1);
@@ -206,7 +206,7 @@ test('transient sync failure, successful retry, 401/403 and manual lock', async 
 test('focus timer: pause/resume, catch-up after throttling, reminder, rest excluded', async () => {
   const app = setup();
   app.run("mode('study');start()");
-  assert.match(app.id('p3mood').textContent, /認真陪讀|專心陪伴/);
+  assert.equal(app.id('p3mood').dataset.visualMood,'focus');
   await app.advance(600000); app.run('pause()');
   const before = app.stats().focus;
   assert.equal(before, 600);
@@ -214,7 +214,7 @@ test('focus timer: pause/resume, catch-up after throttling, reminder, rest exclu
   app.run('start()'); await app.advance(900000);
   assert.equal(app.stats().focus, 1500);
   assert.equal(app.stats().sessions, 1);
-  assert.match(app.id('p3mood').textContent, /關心妳/);
+  assert.equal(app.id('p3mood').dataset.visualMood,'concern');
   assert.match(app.id('p3dialogue').textContent, /25 分鐘/);
   app.run("mode('rest');start()"); await app.advance(300000);
   assert.equal(app.stats().focus, 1500); assert.equal(app.stats().sessions, 1);
@@ -361,8 +361,8 @@ test('Phase 4: emotional check-ins and recovery are ephemeral and never alter No
   const requests = app.data.requests.length;
   app.id('p4recovery').checked=true; app.id('p4recovery').onchange();
   assert.match(app.id('p4dialogue').textContent,/休息|放慢|喘口氣|簡單一點|照顧|留白/);
-  assert.match(app.id('p3mood').textContent,/陪妳慢慢來/);
-  assert.match(app.id('p3mood').textContent,/陪妳慢慢來/);
+  assert.equal(app.id('p3mood').dataset.visualMood,'recovery');
+  assert.equal(app.id('p3mood').dataset.visualMood,'recovery');
   assert.equal(app.data.requests.length,requests);
   assert.equal(readMemory(app),null);
   await app.refresh();
@@ -528,7 +528,7 @@ test('Phase 6: on-device AI selects an authored line and rejects slow/stale outp
   })};
   const app=setup({model});await app.flush();assert(classifyDone);
   app.id('p6poke').click();await app.flush();
-  assert.match(app.id('line').textContent,/浪花在招手/);
+  assert.match(app.id('line').textContent,/浪花碰了碰岸邊/);
   assert.match(prompts[1],/sea imagery/);
   assert(!prompts[1].includes(KEY));assert(!prompts[1].includes('secret'));
   app.id('p6poke').click();await app.flush();
@@ -782,3 +782,5 @@ test('Private companion greeting and response vary by local time and on same-tab
  assert.equal(picks.length,2);assert.ok(picks.every(([,v])=>/^\d$/.test(v)));
  assert.equal([...app.data.local.values()].some(v=>v.includes(greet)||v.includes(reply)),false);
 });
+
+ test('Private mood selection adapts locally, and clears on lock and reload', async()=>{let app=setup();await app.login();app.id('p4moodChoice').value='tired';app.id('p4moodChoice').onchange();assert.equal(routineMode(app),'rest');assert.match(app.id('p4dialogue').textContent,/休息|放慢|喘口氣|簡單一點|照顧|留白/);app.id('lockNotion').onclick();assert.equal(app.id('p4moodChoice').value,'');app.id('p4moodChoice').value='stress';app.id('p4moodChoice').onchange();assert.equal(app.reload().id('p4moodChoice').value,'');});

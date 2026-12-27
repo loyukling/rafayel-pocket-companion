@@ -100,7 +100,7 @@
     }
   }
 
-  let recovery = false;
+  let recovery = false, selectedFeeling = '';
   let focusIntent = '', afterFocus = false, taskState = 'unknown', adaptiveMode = 'balanced';
   const panel = document.createElement('section');
   panel.innerHTML = `<h2>🐚 私人陪伴</h2>
@@ -117,7 +117,7 @@
     <h3>海洋紀念冊 · 親密陪伴</h3>
     <p id="p4affinity"></p><p id="p4badges"></p>
     <details><summary>個人陪伴設定與記憶</summary>
-      <p>對話風格：<strong id="p4style">傲嬌碎嘴魚</strong></p>
+      <p>對話風格：<strong id="p4style">傲嬌碎嘴魚</strong> · 畫室裡的海風、俏皮與關心</p><p><label>今天的心情（僅本頁） <select id="p4moodChoice"><option value="">不想回答／清除心情</option><option value="good">還不錯</option><option value="normal">普普通通</option><option value="tired">有點累</option><option value="stress">壓力有點大</option></select></label></p>
       <p>自動日常陪伴：<strong id="p4routine"></strong></p>
       <p id="p4routineReason" role="status"></p>
       <p><small id="p4aiStatus" role="status"></small></p>
@@ -127,7 +127,7 @@
       <button type="button" id="p4clearShared" disabled>清除 Notion 共享紀念冊</button>
       <p id="p4sharedStatus" role="status"></p>
       <p id="p4memoryStatus" role="status"></p>
-      <p id="p4privacyNotice"><small>復原模式僅暫存於本頁，重新整理或鎖定即清除。選擇性保存固定偏好與紀念冊數字；解鎖後同步共享紀念冊，停用即停止讀寫，但不刪除既有雲端資料。年度日誌與分頁金鑰另行管理。不保存心情、對話或任務內容於紀念冊。不會因沒登入或休息而扣分。</small></p>
+      <p id="p4privacyNotice"><small>心情選擇與復原模式僅暫存於本頁，重新整理或鎖定即清除。選擇性保存固定偏好與紀念冊數字；解鎖後同步共享紀念冊，停用即停止讀寫，但不刪除既有雲端資料。年度日誌與分頁金鑰另行管理。不保存心情、對話或任務內容於紀念冊。不會因沒登入或休息而扣分。</small></p>
     </details>`;
   id('p3mood').closest('section').after(panel);
   function setText(name, value) {
@@ -156,11 +156,13 @@
     const hour = new Date().getHours();
     const mood = id('p3mood').dataset.visualMood;
     if (recovery) return {mode:'rest', reason:'依妳的休息需求調整'};
+    if (['tired','stress'].includes(selectedFeeling)) return {mode:'rest', reason:'依妳選擇的心情，先讓自己喘息；不改動計時'};
     if (afterFocus || ['concern','rest'].includes(mood) || focusIntent === 'rest') return {mode:'rest', reason:'現在適合喘口氣'};
     if (focusIntent === 'study') return {mode:'study', reason:'依讀書模式調整'};
     if (focusIntent === 'work') return {mode:'work', reason:'依工作模式調整'};
     if (taskState === 'complete') return {mode:'rest', reason:'目前 Notion 任務皆已完成'};
     if (hour >= 23 || hour < 6) return {mode:'rest', reason:'夜深了，先留點時間給自己'};
+    if (selectedFeeling) return {mode:'balanced', reason:'依妳選擇的心情，按自己的節奏安排'};
     const period = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
     return {mode:'balanced', reason:'依目前時段與任務狀態自動調整', key:period+'|'+taskState, period, tasks:taskState};
   }
@@ -266,58 +268,162 @@
   // The English tags let the optional on-device model select a response without
   // requiring Chinese-generation support or exposing any private user input.
   const visualLines = {
-    tap: [
-      ['playful greeting','怎麼，又戳我啦？好吧，給妳一點海風當獎勵。'],
-      ['gentle presence','保鏢小姐，忙妳的就好。想聊兩句再來找我。'],
-      ['sea imagery','剛剛好像有一朵浪花在招手。分妳一半好心情。'],
-      ['light teasing','哼，今天也記得給自己留點時間，可別連休息都排成任務。'],
-      ['warm check-in','嘿，停一下看看窗外吧。世界不只剩下待辦清單。']
+  "tap": [
+    [
+      "playful greeting",
+      "哼，又戳我？保鏢小姐的手今天倒是挺閒。"
     ],
-    idle: [
-      ['quiet hydration','保鏢小姐，記得喝點水。不急，照自己的步調就好。'],
-      ['sea imagery','今天的海風很舒服。先把肩膀放鬆一下吧。'],
-      ['warm companionship','這裡安安靜靜的，正好適合留點時間給自己。'],
-      ['playful encouragement','哼，忙碌也有休息時間的名額，記得替自己留一個。'],
-      ['brief encouragement','不用每一刻都很有效率。平凡的一刻也值得好好過。'],
-      ['light teasing','保鏢小姐，眼睛離開螢幕一下吧。海風又不會跑掉。']
+    [
+      "gentle presence",
+      "保鏢小姐，畫室門沒關，想坐一下就坐吧。"
     ],
-    study: [
-      ['gentle learning','保鏢小姐，先讀懂眼前一小段，其他的慢慢來。'],
-      ['playful study','哼，書本不會跑掉的。想清楚再往下讀，才是妳的本事。'],
-      ['quiet encouragement','遇到難題就停一下，換個角度想。一步一步也算進步。'],
-      ['restful learning','讀書讀累了就眨眨眼。今天學到一點新東西就很棒啦。']
+    [
+      "sea imagery",
+      "浪花碰了碰岸邊，原來保鏢小姐也想打招呼。"
     ],
-    work: [
-      ['single task','先處理眼前那一件就好，別讓整張清單擠進腦袋。'],
-      ['playful work','保鏢小姐，工作歸工作，喝水可不准忘記。'],
-      ['gentle presence','照妳自己的節奏做，不需要把每件事都一次做到完美。'],
-      ['warm encouragement','有一點進展也值得肯定。做完一小步，再想下一步。']
+    [
+      "light teasing",
+      "怎麼，連我調顏料的時間都想來打個招呼？"
     ],
-    rest: [
-      ['soothing sea','把那些待辦清單先放一邊吧。想像一下海浪慢慢退去。'],
-      ['playful rest','哼，休息也算正經事。今天不用再給自己加任務。'],
-      ['quiet rest','伸伸肩膀，喝口水。什麼都不用急著決定。'],
-      ['gentle evening','今晚的海風應該很涼。先留點時間，好好照顧自己。'],
-      ['warm freedom','想安靜就安靜一下吧，休息不用找藉口。']
+    [
+      "warm check-in",
+      "嘿，今日份的海風收到了，別忘了喝水。"
     ],
-    comfort: [
-      ['warm comfort','保鏢小姐，累了就先靠在椅背上，慢慢呼吸。不必強撐。'],
-      ['gentle reassurance','今天做不到的事，可以留給明天。妳不需要證明自己才值得休息。'],
-      ['playful comfort','哼，又把責任全攬到自己身上了？先放鬆肩膀，好嗎？'],
-      ['calm companionship','我可以陪妳說兩句。也可以先去找信任的人聊聊，不用自己扛。'],
-      ['sea imagery','把煩心事想成一朵浪花，先讓它飄過去。今天照顧好自己就好。']
-    ],
-    celebrate: [
-      ['warm progress','又往前走了一小步，值得給自己一朵浪花。'],
-      ['playful pride','哼哼，看吧，慢慢來也能有進展。不愧是保鏢小姐。'],
-      ['balanced encouragement','有進度很棒，沒進度也不代表妳不努力。記得照顧自己。'],
-      ['quiet congratulations','給自己一點肯定吧。做完了就安心歇一會兒。']
+    [
+      "playful art",
+      "喂，別戳到我的新顏料啦。給妳看看今天的顏色。"
     ]
-  };
-  let recentVisual = [], visualCursor = 0;
+  ],
+  "idle": [
+    [
+      "quiet hydration",
+      "保鏢小姐，喝口水啦，畫室的顏料也不是乾著用的。"
+    ],
+    [
+      "sea imagery",
+      "窗外的海換了一種藍，妳也抬頭看看吧。"
+    ],
+    [
+      "warm companionship",
+      "畫室今天很安靜，想坐就坐，不用找話題。"
+    ],
+    [
+      "playful encouragement",
+      "哼，連寄居蟹都會停下來休息，妳也別忙過頭。"
+    ],
+    [
+      "brief encouragement",
+      "今天不用填滿整張畫布，留點空白才好看。"
+    ],
+    [
+      "light teasing",
+      "保鏢小姐，別忘了眼睛也需要休息。"
+    ]
+  ],
+  "study": [
+    [
+      "gentle learning",
+      "先讀懂這一頁，像調顏色那樣慢慢找對比例。"
+    ],
+    [
+      "playful study",
+      "哼，書又不會游走，讀累就先休息一下。"
+    ],
+    [
+      "quiet encouragement",
+      "遇到難題，換個角度看，說不定像換一束光。"
+    ],
+    [
+      "restful learning",
+      "保鏢小姐，讀完一小段就很不錯，記得眨眨眼。"
+    ]
+  ],
+  "work": [
+    [
+      "single task",
+      "先畫一筆，別把一整張畫塞進腦袋。"
+    ],
+    [
+      "playful work",
+      "保鏢小姐，工作歸工作，喝水不能忘。"
+    ],
+    [
+      "gentle presence",
+      "慢慢來，畫布不會因為妳停一下就跑掉。"
+    ],
+    [
+      "warm encouragement",
+      "先收好眼前的一件事，留點力氣給自己。"
+    ]
+  ],
+  "rest": [
+    [
+      "soothing sea",
+      "待辦先擱在畫室門外，休息一下吧。"
+    ],
+    [
+      "playful rest",
+      "哼，休息也算正經事，別偷偷給自己加任務。"
+    ],
+    [
+      "quiet rest",
+      "鬆鬆肩膀，喝口水，休息時不用想下一筆。"
+    ],
+    [
+      "gentle pause",
+      "給自己一點休息時間，去看看窗外的海色。"
+    ],
+    [
+      "warm freedom",
+      "休息不用報告成果，妳舒服就好。"
+    ]
+  ],
+  "comfort": [
+    [
+      "warm comfort",
+      "保鏢小姐，累了就先休息，慢慢呼吸。"
+    ],
+    [
+      "gentle reassurance",
+      "把未完成的畫先靠在牆邊，休息不用找理由。"
+    ],
+    [
+      "playful comfort",
+      "哼，把責任全往肩上搬做什麼？先休息一下。"
+    ],
+    [
+      "calm companionship",
+      "想聊聊就聊兩句，也可以找信任的人陪妳。"
+    ],
+    [
+      "sea imagery",
+      "先讓浪花把煩心事帶走一會兒，照顧自己吧。"
+    ]
+  ],
+  "celebrate": [
+    [
+      "warm progress",
+      "這一筆畫得不錯嘛，給自己留一點休息。"
+    ],
+    [
+      "playful pride",
+      "哼哼，不愧是保鏢小姐，這次值得好好慶祝。"
+    ],
+    [
+      "balanced encouragement",
+      "有進度很好，沒有進度也能休息，別拿自己當機器。"
+    ],
+    [
+      "quiet congratulations",
+      "把這一刻收進畫冊，做完就安心歇會兒。"
+    ]
+  ]
+};
+  let recentVisual = [];
   function visualCategory(kind) {
     if (kind === 'comfort' || recovery) return 'comfort';
     if (kind === 'rest') return 'rest';
+    if (['tired','stress'].includes(selectedFeeling)) return 'comfort';
     const mood = id('p3mood').dataset.visualMood;
     if (['happy','proud'].includes(mood) && adaptiveMode !== 'rest') return 'celebrate';
     if (adaptiveMode !== 'balanced') return adaptiveMode;
@@ -329,7 +435,7 @@
     const category = visualCategory(detail.kind);
     let options = visualLines[category].map(([tag,line],i)=>({tag,line,id:String(i)})).filter(x=>!recentVisual.includes(x.line));
     if (!options.length) options = visualLines[category].map(([tag,line],i)=>({tag,line,id:String(i)}));
-    const fallback = options[visualCursor++ % options.length];
+    const fallback = options[Math.floor(Math.random()*options.length)];
     const deliver = option => {
       if (detail.signal.aborted) return;
       if (detail.reply(option.line)) { recentVisual.push(option.line); recentVisual = recentVisual.slice(-3); }
@@ -407,6 +513,8 @@
     ]
   };
   const linesByMode={
+    good:['哼，今天心情還不錯嘛，畫布上可以多添一筆亮色。','看妳心情好，我也想調一點明亮的珊瑚紅。','那就把這一刻收好，像拾到漂亮的貝殼。','保鏢小姐，今天想做點什麼有趣的事？','心情好也不必忙到底，留點時間給自己。','畫室的光正好，妳也可以享受一下。','嗯，今天的好心情值得一份喜歡的點心。','有點開心就很好啦，不必把它變成待辦。'],
+    normal:['普普通通也很好，畫冊不必每頁都驚艷。','保鏢小姐，那就按今天舒服的節奏走吧。','海水有時平靜，有時起浪；平常的一天也很珍貴。','先看眼前想做的一件事，其他不用急。','哼，今天的顏色淡一點也好看。','有空就吹吹風，沒有大事也能好好過一天。','畫室還有一點空位，坐一會兒吧。','日常的色彩不用刻意加深。'],
     balanced:[
       '哼，領一朵給自己的小浪花吧，不用證明什麼。',
       '畫一幅畫也得留白，妳的一天當然也可以。',
@@ -485,8 +593,8 @@
     return pool[pickFor('greeting',period,pool)];
   }
   function respond() {
-    const period=timeBand(),mode=recovery?'recovery':Object.hasOwn(linesByMode,adaptiveMode)?adaptiveMode:'balanced';
-    const pool=linesByMode[mode],index=pickFor('response',period+'|'+mode,pool);
+    const period=timeBand(),mode=recovery||['tired','stress'].includes(selectedFeeling)?'recovery':adaptiveMode==='balanced'&&['good','normal'].includes(selectedFeeling)?selectedFeeling:Object.hasOwn(linesByMode,adaptiveMode)?adaptiveMode:'balanced';
+    const pool=linesByMode[mode],index=pickFor('response',period+'|'+mode+'|'+selectedFeeling,pool);
     return pool[index]+timeTails[period][index];
   }
   let previousGreeting = '';
@@ -497,16 +605,16 @@
     previousGreeting=greeting;
     setText('p4greeting',greeting);
     setText('p4dialogue', respond());
-    setText('p4recoveryStatus', recovery ? '復原模式已開啟：不催促完成任務。保留原本的專注計時、Notion 同步與統計。若需要，請自行暫停計時。' :
-      '想休息時，可以隨時開啟。');
+    setText('p4recoveryStatus', recovery ? '復原模式已開啟：畫筆先放一放，不催促完成任務。保留原本的專注計時、Notion 同步與統計。若需要，請自行暫停計時。' :
+      '累了就將畫筆擱一擱，想休息時隨時開啟。');
     const book = sharedBook || memory;
     const level = book.days >= 7 ? '星海收藏' : book.days >= 3 ? '海風紀念' : book.days >= 1 ? '小浪花' : '初見海洋';
-    setText('p4affinity', level + ' · 累計陪伴紀念日 ' + book.days + ' 天（不必連續；不會扣分）');
+    setText('p4affinity', level + ' · 累計陪伴紀念日 ' + book.days + ' 天（平凡日子也值得收藏；不必連續，不會扣分）');
     setText('p4sharedStatus', sharedStatus + (sharedBook ? ' · 本機紀念冊另保留 '+memory.days+' 天' : ''));
     id('p4clearShared').disabled = !memory.enabled || !sharedReady || sharedBusy || !sharedBook;
-    const badges = Object.entries({ task:'完成一件小事',focus:'完成專注時段',rest:'給自己休息' })
+    const badges = Object.entries({ task:'浪花拾記・完成一件小事',focus:'調色時刻・完成專注時段',rest:'海岸小憩・給自己休息' })
       .filter(([key]) => book.badges & badgeTypes[key]).map(([, label])=>'🐚 '+label);
-    setText('p4badges', badges.length ? badges.join(' · ') : '紀念冊目前沒有收藏。休息和小小的進步都值得紀念。');
+    setText('p4badges', badges.length ? badges.join(' · ') : '紀念冊還是一張乾淨的畫布，休息和小小的進步都值得慢慢添色。');
   }
   function mergeActivity() {
     if (!memory.enabled) return;
@@ -551,6 +659,8 @@
     window.open(destination.origin + destination.pathname, '_blank', 'noopener,noreferrer');
   };
   id('p4recovery').onchange = () => setRecovery(id('p4recovery').checked);
+  id('p4moodChoice').value='';
+  id('p4moodChoice').onchange=()=>{const v=id('p4moodChoice').value;selectedFeeling=['good','normal','tired','stress'].includes(v)?v:'';render();};
   id('p4remember').onchange = () => {
     const enabled = id('p4remember').checked;
     if (!enabled) { stopShared('共享記憶已停用'); memory = { ...defaults(), enabled: false }; }
@@ -596,7 +706,7 @@
   window.addEventListener('rafayel:locked', () => {
     clearDotStatus();
     stopShared('已鎖定 · 本機紀念冊');
-    taskState = 'unknown'; recentVisual = []; visualCursor = 0;
+    taskState = 'unknown'; recentVisual = []; selectedFeeling=''; id('p4moodChoice').value='';
     cancelRequest(); requestKey = ''; suggestion = ''; attempted = false;
     if (recovery) setRecovery(false); else render();
   });

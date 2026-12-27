@@ -300,26 +300,25 @@
     return false;
   }
   function mood() {
-    if (recovery) return '陪妳慢慢來 🫧';
-    const mode = active?.mode || selectedMode;
-    if (mode === 'rest') return '悠閒漂浮 🫧';
-    if (reminded) return '關心妳 💜';
-    if (mode === 'study') return '認真陪讀 📖';
-    if (mode === 'work') return '默默守候 🐟';
-    if (active) return '專心陪伴 🌊';
-    if (current?.total && current.completed === current.total) return '得意洋洋 ✨';
-    if (current?.completed > 0 || stats.completed > 0 || stats.sessions > 0) return '替妳開心 ✨';
-    return '悠閒陪伴 🐟';
+    if (recovery) return 'recovery';
+    const mode=active?.mode || selectedMode;
+    if(mode==='rest')return 'rest';
+    if(reminded)return 'concern';
+    if(['study','work'].includes(mode)||active)return 'focus';
+    if(current?.total&&current.completed===current.total)return 'proud';
+    if(current?.completed>0||stats.completed>0||stats.sessions>0)return 'happy';
+    return 'idle';
   }
+  const moodLines={idle:['小魚在看海 🐟','畫室的顏料正好乾了 🐟','悠閒地吹海風 🐟'],focus:['畫室安靜模式 🌊','小魚陪妳專心 🌊','認真守著這一筆 🌊'],rest:['小魚也歇一會兒 🫧','跟著潮水放慢 🫧','畫筆暫時放下 🫧'],recovery:['畫布留白中 🫧','讓海風慢下來 🫧','陪妳慢慢喘息 🫧'],concern:['小魚皺起眉頭 💜','該讓眼睛歇會兒 💜','有點放心不下妳 💜'],happy:['畫布多了一抹亮色 ✨','浪花替妳鼓掌 ✨','小魚的心情亮了 ✨'],proud:['哼，小魚有點得意 ✨','今天的畫值得裱起來 ✨','替保鏢小姐鼓掌 ✨']};
+  let moodPick={key:'',label:''};
   let lastCalendarPaint=-Infinity;
   function paint() {
-    const moodText = mood();
-    setText('p3mood', '傲嬌碎嘴魚的心情：' + moodText);
-    const visual = ({ '陪妳慢慢來 🫧':'recovery', '關心妳 💜':'concern', '悠閒漂浮 🫧':'rest', '認真陪讀 📖':'focus', '默默守候 🐟':'focus', '專心陪伴 🌊':'focus', '得意洋洋 ✨':'proud', '替妳開心 ✨':'happy', '悠閒陪伴 🐟':'idle' })[moodText] || 'idle';
-    if (id('p3mood').dataset.visualMood !== visual) {
-      id('p3mood').dataset.visualMood = visual;
-      window.dispatchEvent(new CustomEvent('rafayel:visual-mood', { detail: { mood: visual, label: moodText } }));
-    }
+    const visual=mood(),h=new Date().getHours(),band=h<5||h>=23?'night':h<12?'morning':h<18?'noon':'evening',key=visual+'|'+band;
+    if(moodPick.key!==key){const pool=moodLines[visual].filter(x=>x!==moodPick.label);moodPick={key,label:pool[Math.floor(Math.random()*pool.length)]};}
+    const moodText=moodPick.label;
+    setText('p3mood','傲嬌碎嘴魚的心情：'+moodText);
+    const el=id('p3mood');
+    if(el.dataset.visualMood!==visual||el.dataset.visualLabel!==moodText){el.dataset.visualMood=visual;el.dataset.visualLabel=moodText;window.dispatchEvent(new CustomEvent('rafayel:visual-mood',{detail:{mood:visual,label:moodText}}));}
     if(Date.now()-lastCalendarPaint>=15000){lastCalendarPaint=Date.now();showYear();}
     if (!storageAvailable) setText('p3privacy', '瀏覽器目前無法保存統計，僅於此頁暫存。不保存 Notion 任務內容或金鑰。');
     else setText('p3privacy', '日誌只保存日期、計時與任務完成數；開啟日誌同步且 Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。');
@@ -327,43 +326,13 @@
   // Compose context-aware lines locally, without storing conversations or sending data to any model.
   const usedLines=new Set();
   let previousLine='';
-  const endings=[
-    '照妳自己的步調就好。','不用跟任何人比速度。','海風會陪妳慢慢走。','不必把今天塞得滿滿的。',
-    '做得到的那一步就很好。','給自己留一點空間吧。','別忘了妳也值得好好被照顧。','哼，先對自己溫柔一點啦。',
-    '不急，我們把事情一件件做。','舒服的節奏比趕進度重要。','小小的進展也是進展。','今天不完美也沒關係。',
-    '累了就停一停，不需要硬撐。','保鏢小姐，記得留點力氣給自己。','呼吸一下，先別急著想下一步。'
-  ];
-  const gentle=[
-    '保鏢小姐，先把自己照顧好。','今天可以只是安靜地待一會兒。','要休息就休息，沒人規定妳一定得忙。',
-    '海裡的小魚也需要停下來喘口氣。','把待辦先放在礁石旁邊吧。','今天不是比賽，妳不用拿滿分。',
-    '哼，別把休息當成偷懶啦。','先喝口水，讓肩膀放鬆一些。'
-  ];
-  const reminders=[
-    '已經專注一陣子了，先伸伸懶腰。','保鏢小姐，該讓眼睛看一看遠方了。','喝杯水吧，這幾分鐘留給妳。',
-    '差不多該讓腦袋放個小假囉。','先離開螢幕一下，動動肩膀。','哼，專注很厲害，休息也要認真。',
-    '先到海邊散個心，再回來也不遲。','不用一直維持專注，停一會兒吧。'
-  ];
-  const idle=[
-    '保鏢小姐，今天想從哪裡開始呢？','今天的海很平靜，挑件想做的小事就好。','先花一分鐘整理自己的想法吧。',
-    '哼，今天又見到妳啦。','讀書也好、工作也好，先挑一件最重要的。','如果還不知道想做什麼，就先坐一會兒。',
-    '今天的第一步可以很小。','讓妳的小窩先陪妳暖個機吧。'
-  ];
-  const free=[
-    '清單空空的，正好放鬆一下。','難得沒有待辦擠著妳。','今天可以留一點時間給喜歡的事。',
-    '海風正好，先慢慢享受這一刻。','哼，清單不用一天到晚填滿啦。','既然沒看到待辦，不妨喝杯茶。',
-    '把這段空白時間留給自己吧。','空出來的時間也是很珍貴的。'
-  ];
-  const finished=[
-    '全部任務完成啦，保鏢小姐，做得不錯嘛！','今天的清單已經清空，可以鬆一口氣了。','哼，這份努力值得一朵浪花。',
-    '任務都收好了，接下來換妳自己休息。','今天有好好完成想做的事呢。','把這些成就記在心裡，別急著加新任務。',
-    '妳已經很努力了，今天可以安心收尾。','任務完成了，現在就把時間留給自己吧。'
-  ];
-  const restOpen=[
-    '休息好了？那就慢慢回來吧。','歡迎回來，保鏢小姐。','剛剛的時間留給自己，很值得。',
-    '哼，休息完不代表要立刻衝刺喔。','讓自己先活動一下，再決定下一步。','想重新開始的話，先挑一件簡單的事。',
-    '回來啦？先確認自己現在舒服不舒服。','如果還想休息，也完全沒關係。','準備好了再出發，海潮不趕時間。',
-    '先給自己一個喘息後的小微笑吧。','就把剛才的休息當成補充能量。','慢慢收起休息的節奏，別一下子把自己逼太緊。'
-  ];
+  const endings=["哼，照妳自己的節奏畫就好。","不用跟時鐘比快，畫室也有留白。","先喝口水吧，別把自己忘了。","海潮不催妳，慢慢來。","給今天留點舒服的空白。","小魚也不會一口氣游遍整片海。","想先歇一歇，都由妳決定。","保鏢小姐，妳自己也要好好照顧。"];
+  const gentle=["畫筆放一放吧，保鏢小姐。","累了就在窗邊坐一下。","哼，休息不需要先交一幅作品。","海水也有退潮的時候。","今天的畫可以明天接著畫。","先喝水，讓肩膀鬆一點。"];
+  const reminders=["畫筆用了這麼久，也得讓眼睛歇一歇。","保鏢小姐，喝口水啦。","去看看遠處的光，別一直盯著螢幕。","哼，不用跟時鐘比耐力。","給肩膀和眼睛放個小假。"];
+  const idle=["保鏢小姐，今天想從哪一抹顏色開始？","哼，畫室門沒關，來坐坐吧。","今天想先做哪一件小事？","先喘口氣，沒想好也不用急。","小魚今天想看海，妳呢？"];
+  const free=["清單沒塞滿？那就留點空白。","難得有空，不妨去看看海色。","哼，空閒也是很好的顏色。","今天可以慢慢喝一杯喜歡的飲料。","畫冊不必每頁都畫滿。"];
+  const finished=["全部任務完成啦，保鏢小姐，做得不錯嘛！","清單收好了，畫室也該收工啦。","哼，今天的努力可以裱起來了。","這頁畫得不錯，先安心休息吧。","任務都收好啦，別急著加新的。"];
+  const restOpen=["休息好了？哼，慢慢回來就好。","歡迎回到畫室，保鏢小姐。","剛才的空白留得很好。","想再休息一下也沒關係啦。","海潮不急著回來，妳也不用急。","先伸個懶腰，再決定要不要繼續。"];
   function varied(openings, closes=endings) {
     const all=openings.flatMap(a=>closes.map(b=>a+' '+b));
     let choices=all.filter(x=>x!==previousLine&&!usedLines.has(x));
@@ -403,16 +372,16 @@
       (Array.isArray(e?.tags)&&e.tags.some(tag=>Object.hasOwn(modeNames,String(tag).toLowerCase())));
   }
   function randomAgendaLine(context) {
-    if(!Array.isArray(context.agenda))return '今天的行程暫時未載入，先照妳的步調來。';
+    if(!Array.isArray(context.agenda))return '今天的行程還沒翻開，先在畫室坐一下吧。';
     const available=[...new Set(context.agenda.filter(e=>!isFocusModeCard(e)).map(eventName).map(n=>n.replace(/\s+/g,' ').trim()).filter(Boolean))];
     if(!available.length){
       lastAgendaSample=null;
       return varied([
-        '今天沒有其他已安排的活動，這段時間可以留給自己。',
-        '今天的空檔很珍貴，慢慢享受就好。',
-        '今天可以把時間留給自己，不需要再排滿。',
+        '今天沒有其他已安排的活動，正好在畫布上留一片空白。',
+        '難得有一段空檔，去看看窗外的顏色吧。',
+        '哼，今天不用把一整張畫布填滿。',
         '沒有額外行程也很好，保鏢小姐，先吹吹海風吧。',
-        '今天不必找事做，安靜待一會兒也值得。',
+        '今天不必找事做，喝杯喜歡的飲料也很好。',
         '把今天的空白留給妳自己，想怎麼過都可以。'
       ],['']).trim();
     }
@@ -423,41 +392,46 @@
     lastAgendaSample={date,name};
     const label='「'+(name.length>70?name.slice(0,67)+'…':name)+'」';
     const phrases=recovery?[
-      '今天有'+label+'的安排，想放慢也沒關係。'
-    ]:/github|project|command center|專案|github/i.test(name)?[
-      '今天有'+label+'的安排，留下清楚的一點進度就很好。',
-      '今天有'+label+'，做完一個小步驟也算成果。'
+      '今天有'+label+'，但畫筆也能先放一放，休息不需要理由。',
+      '看見'+label+'了，今天可以自己決定節奏。'
+    ]:/github|project|command center|專案/i.test(name)?[
+      '今天有'+label+'。哼，先完成一筆，再想下一筆嘛。',
+      '今天安排了'+label+'，別急著把整張畫一次畫完。',
+      '看到'+label+'了，留下一點清楚的進度就很好。'
     ]:/uol|cisco|course|學習|考試|certification|研究/i.test(name)?[
-      '今天有'+label+'，挑一個最想弄懂的重點就好。',
-      '今天安排了'+label+'，慢慢把重點理清楚，不用一口氣全完成。'
+      '今天有'+label+'，像調顏料一樣慢慢弄懂一個重點吧。',
+      '今天安排了'+label+'，讀到累了就放下書看看遠處。',
+      '哼，'+label+'可以一小段一小段來，不用跟時鐘較勁。'
     ]:/ballet|exercise|運動|skincare|self care|保養/i.test(name)?[
-      '今天有'+label+'，把這段時間當作照顧自己的小儀式吧。',
-      '今天安排了'+label+'，記得選舒服的節奏。'
+      '今天有'+label+'，那是留給自己的顏色，慢慢享受。',
+      '今天安排了'+label+'，保鏢小姐，選舒服的節奏就好。',
+      '看到'+label+'了，別忘了生活也有好玩的地方。'
     ]:/medium|youtube|article|創作|writing/i.test(name)?[
-      '今天有'+label+'，把想到的小靈感留下來就很好。',
-      '今天安排了'+label+'，不用追求完美，先享受創作。'
+      '今天有'+label+'，有靈感就先記一筆，畫布可以慢慢填。',
+      '今天安排了'+label+'，哼，先讓想法有個形狀就好了。',
+      '看到'+label+'了，留點空白，創作才有呼吸的地方。'
     ]:[
-      '今天有'+label+'的安排，替自己留一點舒服的時間。',
-      '今天安排了'+label+'，慢慢來就好。',
-      '看到今天有'+label+'，希望妳過得順順利利。'
+      '今天有'+label+'，想怎麼安排這一筆由妳決定。',
+      '看到'+label+'了，別忘了留點時間給自己。',
+      '今日畫冊裡有'+label+'，慢慢過就好。'
     ];
     return phrases[Math.floor(Math.random()*phrases.length)];
   }
   function todayReflection(context) {
     const plan=randomAgendaLine(context);
     const progress=context.total?'即時任務已完成 '+context.done+'／'+context.total+' 項。':'今天沒有讀到即時待辦。';
-    const ending=recovery?'先不急著完成任何事，妳可以慢慢休息。':context.done>0?'妳已經努力過了，記得也替自己留一點時間。':'想先從哪一件開始，還是先喘口氣，都由妳決定。';
+    const ending=recovery?'畫筆先放一放，妳可以慢慢休息。':context.done>0?'哼，已經做過的每一筆都算數，別忘了照顧自己。':endings[Math.floor(Math.random()*endings.length)];
     return '保鏢小姐，'+plan+'\n'+progress+'\n'+ending;
   }
   function openTodayTalk() {
     const context=todayCompanionContext();
     if(context){closeTalkChoices();message(todayReflection(context),true);return;}
     id('p3talkChoices').hidden=false;
-    message('保鏢小姐，今天想聊聊嗎？點一下最接近妳現在的感覺就好。');
+    message('保鏢小姐，今天的畫布是什麼顏色？選一下最接近妳的心情就好。');
   }
   const localMoodReplies={
-    good:['今天過得還不錯？那就把這份好心情留給自己。','哼哼，有一點值得開心的事情就很棒嘛。'],
-    tired:['累了就先坐一會兒。妳不需要證明自己有多努力。','保鏢小姐，今天先留點力氣給自己吧。'],
+    good:['今天的顏色挺亮嘛，這份好心情留給自己。','哼哼，有一點值得開心的事情就很棒嘛。'],
+    tired:['累了就先把畫筆擱在一旁，不用證明什麼。','保鏢小姐，今天先留點力氣給自己吧。'],
     stress:['先不要一次想完所有事情。慢慢呼吸，妳可以停一下。','事情再多也不用一口氣處理，現在先照顧自己。'],
     skip:['不用解釋今天發生什麼，安靜地待一會兒也好。','那就先陪妳吹吹海風吧，不急著說話。']
   };
@@ -468,7 +442,7 @@
     const context=todayCompanionContext();
     if(!context)return varied(restOpen,['想繼續、再休息一下，或什麼都不做，都可以。','妳自己決定下一步，不用急。']);
     const progress=context.done>0?'妳剛才的努力值得肯定：即時任務已完成 '+context.done+'／'+context.total+' 項。':'休息本身就值得肯定，不需要先完成任務才可以休息。';
-    return '歡迎回來，保鏢小姐。'+progress+'\n'+randomAgendaLine(context)+'\n'+'想繼續工作、讀書，或再休息一會兒，都由妳決定。';
+    return '歡迎回來，保鏢小姐。'+progress+'\n'+randomAgendaLine(context)+'\n'+'哼，想繼續畫下一筆，還是再休息一會兒，都由妳決定。';
   }
   function celebrate(count) {
     stats.completed += count;
@@ -476,7 +450,7 @@
     persist();
     message(recovery ? '做了一點就很棒啦。不用再多做什麼，休息也值得肯定。' : reminded
       ? '又完成 ' + count + ' 項！做得很好，現在真的該休息一下啦。'
-      : '哼哼，又完成 ' + count + ' 項任務！今天的努力值得一朵小浪花。');
+      : '哼哼，又完成 ' + count + ' 項任務！這一筆值得收進畫冊。');
     window.dispatchEvent(new Event('rafayel:celebration'));
   }
 
