@@ -70,7 +70,8 @@ main #line { min-height: 0; margin: 12px 0 6px; line-height: 1.45; overflow-wrap
 .p4choices button { margin: 0; padding: 8px 12px; min-height: 44px; }
 .p4choices button[aria-pressed="true"] { background: #385b83; color: #fff; }
 .p4choices button:focus-visible { outline: 2px solid #385b83; outline-offset: 3px; }
-#p4feelingLabel, #p4routineLabel { margin-bottom: 5px; }
+#p4feelingLabel { margin-bottom: 5px; }
+#p4aiEnable[hidden] { display: none !important; }
 #p6bar { text-align: center; }
 #p6bar #p6visualMood { font-size: .9rem; margin: 5px 0 8px; color: #2e486d; }
 #p6bar details { text-align: left; margin: 8px auto 0; max-width: 400px; }
