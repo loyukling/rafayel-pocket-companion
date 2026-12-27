@@ -90,11 +90,6 @@
     const compact=x=>{const min=Math.floor(x/60);return min>=60?Math.floor(min/60)+'時 '+(min%60)+'分':min+' 分';};
     const cells=m=>[m.days+' 天',compact(m.study),compact(m.work),compact(m.rest)];
     const blank=['—','—','—','—'];
-    if(currentMonth===12){
-      const rows=months.map((m,i)=>[String(i+1)+' 月',...(m.recorded?cells(m):blank)]);
-      rows.push(['全年',...cells(totals)]);
-      return {summary:year+' 年｜年度回顧',rows,highlight:11,heading:'月份',calendar:null,monthTotal:''};
-    }
     const month=String(currentMonth).padStart(2,'0');
     const count=new Date(Number(year),currentMonth,0).getDate();
     const rows=Array.from({length:count},(_,i)=>{
@@ -105,7 +100,7 @@
     const offset=new Date(Number(year),currentMonth-1,1).getDay();
     const calendar=Array.from({length:42},(_,i)=>{const d=i-offset+1;if(d<1||d>count)return null;const date=year+'-'+month+'-'+String(d).padStart(2,'0'),r=dayRecords.get(date);return {d,today:d===currentDay,recorded:!!r,visited:r?.visited===true,study:Math.floor((r?.study||0)/60),work:Math.floor((r?.work||0)/60),rest:Math.floor((r?.rest||0)/60)};});
     const monthTotal='本月｜'+['陪伴 '+cells(months[currentMonth-1])[0],'讀書 '+duration(months[currentMonth-1].study),'工作 '+duration(months[currentMonth-1].work),'休息 '+duration(months[currentMonth-1].rest)].join(' · ');
-    return {summary:year+' 年 '+currentMonth+' 月｜每日陪伴紀錄',rows,highlight:currentDay-1,heading:'日期',calendar,monthTotal};
+    return {summary:year+' 年 '+currentMonth+' 月',rows,highlight:currentDay-1,heading:'日期',calendar,monthTotal,annual:currentMonth===12?months.map((m,i)=>[String(i+1)+' 月',...(m.recorded?cells(m):blank)]):null,annualTotal:currentMonth===12?'全年｜陪伴 '+totals.days+' 天 · 讀書 '+duration(totals.study)+' · 工作 '+duration(totals.work)+' · 休息 '+duration(totals.rest):''};
   }
   function showYear(){
     const now=new Date(),year=String(now.getFullYear());
@@ -130,10 +125,12 @@
     setText('p3yearSummary',view.summary);setText('p3journalStatus',journalStatus);setText('p3dateHeading',view.heading);
     const root=id('p3journalRows');root.replaceChildren();
     const grid=id('p3calendar'),table=id('p3yearTable');grid.replaceChildren();
+    const annual=id('p3annual'),annualRows=id('p3annualRows');annual.hidden=!view.annual;annualRows.replaceChildren();setText('p3annualTotal',view.annualTotal||'');
+    if(view.annual)for(const values of view.annual){const cell=document.createElement('div');cell.className='p3annualCell';const title=document.createElement('strong');title.textContent=values[0];const line=document.createElement('span');line.textContent='伴 '+values[1]+' · 讀 '+values[2]+' · 工 '+values[3]+' · 休 '+values[4];cell.append(title,line);annualRows.append(cell);}
     grid.hidden=!view.calendar;table.hidden=!!view.calendar;setText('p3monthTotal',view.monthTotal||'');
     if(view.calendar){
       for(const name of ['日','一','二','三','四','五','六']){const h=document.createElement('div');h.className='p3calHead';h.textContent=name;grid.append(h);}
-      for(const d of view.calendar){const box=document.createElement('div');box.className='p3calCell';if(d){if(d.today)box.classList.add('p3calToday');const date=document.createElement('strong');date.textContent=d.d+(d.visited?' •':'');box.append(date);if(d.recorded){for(const [label,value] of [['讀',d.study],['工',d.work],['休',d.rest]]){const line=document.createElement('span');line.textContent=label+' '+value;box.append(line);}}else{const dash=document.createElement('span');dash.textContent='—';box.append(dash);}box.setAttribute('aria-label',d.d+' 日'+(d.recorded?('，陪伴 '+(d.visited?'有':'無')+'，讀書 '+d.study+' 分鐘，工作 '+d.work+' 分鐘，休息 '+d.rest+' 分鐘'):'，尚無紀錄'));}else box.classList.add('p3calBlank');grid.append(box);}
+      for(const d of view.calendar){const box=document.createElement('div');box.className='p3calCell';if(d){if(d.today)box.classList.add('p3calToday');const date=document.createElement('strong');date.textContent=String(d.d);box.append(date);if(d.visited){const dot=document.createElement('i');dot.className='p3calDot';dot.setAttribute('aria-hidden','true');box.append(dot);}if(d.recorded){const line=document.createElement('span');line.textContent='讀 '+d.study+'　工 '+d.work;const rest=document.createElement('span');rest.textContent='休 '+d.rest;box.append(line,rest);}else{const dash=document.createElement('span');dash.textContent='—';box.append(dash);}box.setAttribute('aria-label',d.d+' 日'+(d.recorded?('，陪伴 '+(d.visited?'有':'無')+'，讀書 '+d.study+' 分鐘，工作 '+d.work+' 分鐘，休息 '+d.rest+' 分鐘'):'，尚無紀錄'));}else box.classList.add('p3calBlank');grid.append(box);}
       return;
     }
     for(const [rowIndex,values] of view.rows.entries()){
@@ -181,7 +178,7 @@
   let active = null, selectedMode = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
-  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><p id="p3yearSummary"></p><div class="p3calendarFrame"><div id="p3calendar" role="group" aria-label="每月陪伴月曆" hidden></div><table id="p3yearTable" style="width:100%;table-layout:fixed;border-collapse:collapse;height:100%;text-align:center;font-size:clamp(0.7rem,2.25vw,0.9rem);line-height:1.15;overflow-wrap:anywhere" hidden><thead><tr><th scope="col" id="p3dateHeading">日期</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table></div><p id="p3monthTotal"></p><p id="p3journalStatus" role="status"></p><p><small>陪伴以小窩開啟的日期計算；• 表示當天有陪伴，讀／工／休以分鐘計；— 表示尚無紀錄。十二月自動切換成全年月報。</small></p></div><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
+  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><p id="p3yearSummary"></p><div class="p3calendarFrame"><div id="p3calendar" role="group" aria-label="每月陪伴月曆" hidden></div><table id="p3yearTable" style="width:100%;table-layout:fixed;border-collapse:collapse;height:100%;text-align:center;font-size:clamp(0.7rem,2.25vw,0.9rem);line-height:1.15;overflow-wrap:anywhere" hidden><thead><tr><th scope="col" id="p3dateHeading">日期</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table></div><p id="p3monthTotal"></p><div id="p3annual" hidden><h4>年度回顧</h4><div id="p3annualRows"></div><p id="p3annualTotal"></p></div><p id="p3journalStatus" role="status"></p><p><small>陪伴以小窩開啟的日期計算；• 表示當天有陪伴，讀／工／休以分鐘計；— 表示尚無紀錄。十二月自動顯示年度回顧。</small></p></div><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
   id('clock').closest('section').after(panel);
 
   function setText(name, value) {
