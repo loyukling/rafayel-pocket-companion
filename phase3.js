@@ -143,8 +143,8 @@
         pie.style.background='conic-gradient('+slices.filter(x=>x.seconds>0).map(x=>x.color+' '+x.start+'% '+x.end+'%').join(',')+')';
         for(const x of slices.filter(x=>x.seconds>0)){
           const angle=(x.start+x.percent/2)*Math.PI*2/100,tag=document.createElement('span');
-          const small=x.percent<14,tiny=x.percent<5,radius=tiny?57:small?36:28;
-          tag.className='p3pieLabel'+(small?' p3pieSmall':'')+(tiny?' p3pieOutside':'');tag.style.left=(50+radius*Math.sin(angle))+'%';tag.style.top=(50-radius*Math.cos(angle))+'%';tag.style.color='#0d1438';if(small){const label=document.createElement('span');label.textContent=x.label;const percent=document.createElement('span');percent.textContent=(x.percent<1?x.percent.toFixed(1):x.percent.toFixed(1).replace(/\\.0$/,''))+'%';tag.append(label,percent);}else tag.textContent=x.label+' '+Math.round(x.percent)+'%';pie.append(tag);
+          const small=x.percent<14,tiny=x.percent<5,radius=tiny?40:small?36:28;
+          tag.className='p3pieLabel'+(small?' p3pieSmall':'')+(tiny?' p3pieTiny':'');tag.style.left=(50+radius*Math.sin(angle))+'%';tag.style.top=(50-radius*Math.cos(angle))+'%';tag.style.color='#0d1438';if(small){const label=document.createElement('span');label.textContent=x.label;const percent=document.createElement('span');percent.textContent=(x.percent<1?x.percent.toFixed(1):x.percent.toFixed(1).replace(/\\.0$/,''))+'%';tag.append(label,percent);}else tag.textContent=x.label+' '+Math.round(x.percent)+'%';pie.append(tag);
         }
         pie.setAttribute('aria-label',slices.map(x=>x.label+' '+x.percent.toFixed(1)+'%').join('，'));
       } else {
