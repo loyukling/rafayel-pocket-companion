@@ -7,8 +7,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const phase3 = fs.readFileSync(path.join(__dirname, '../phase3.js'), 'utf8');
-const scripts = Array.from(html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g), m => m[1].includes('src=') ? phase3 : m[2]);
+const scripts = Array.from(html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g), m => {
+  const src = m[1].match(/src="\.\/([^?"]+)(?:\?[^"]*)?"/);
+  return src ? fs.readFileSync(path.join(__dirname, '..', src[1]), 'utf8') : m[2];
+});
 const STATS = 'rafayel-phase3-stats-v1';
 const SESSION = 'rafayel-companion-session-v2';
 const KEY = 'test-key';
@@ -72,6 +74,10 @@ function setup(shared = {}) {
     static now() { return data.now; }
   }
   const window = events({});
+  if (shared.voice) {
+    window.SpeechSynthesisUtterance = function(text) { this.text = text; };
+    window.speechSynthesis = { getVoices: () => shared.voice.voices, cancel: () => {}, speak: u => shared.voice.spoken.push(u) };
+  }
   const context = {
     window, document, localStorage: storage(data.local), sessionStorage: storage(data.session),
     Date: Clock, URL, URLSearchParams, location: { hash: '', pathname: '/', search: '' },
@@ -106,7 +112,7 @@ function setup(shared = {}) {
     }
     await flush();
   };
-  return { id, data, login, refresh, flush, advance, stats: () => JSON.parse(data.local.get(STATS) || '{}'), run: code => vm.runInContext(code, context), reload: () => setup({ data }) };
+  return { id, data, login, refresh, flush, advance, stats: () => JSON.parse(data.local.get(STATS) || '{}'), run: code => vm.runInContext(code, context), reload: () => setup({ data, voice: shared.voice }) };
 }
 test('authenticated initial progress, double refresh session persistence, no false celebration', async () => {
   let app = setup(); await app.login();
@@ -193,3 +199,112 @@ test('midnight accounting, daily migration and malformed storage tolerance', asy
   const fallback = reloaded.reload(); assert.match(fallback.id('p3summary').textContent, /完成次數：0/);
 });
 function eventStub() { return { preventDefault() {} }; }
+
+const MEMORY = 'rafayel-phase4-memory-v1';
+const readMemory = app => JSON.parse(app.data.local.get(MEMORY) || 'null');
+function change(app, name, value) { const el = app.id(name); el.value = value; el.onchange(); }
+test('Phase 4: persistent controlled preferences and opt-out/clear', async () => {
+  let app = setup();
+  change(app,'p4style','gentle');
+  change(app,'p4routine','study');
+  change(app,'p4voice','slow');
+  assert.match(app.id('p4dialogue').textContent,/小主題慢慢學/);
+  assert.deepEqual(Object.keys(readMemory(app)).sort(),['badges','days','enabled','lastDay','routine','style','voice']);
+  app = app.reload();
+  assert.equal(app.id('p4style').value,'gentle');
+  assert.equal(app.id('p4routine').value,'study');
+  assert.equal(app.id('p4voice').value,'slow');
+  app.id('p4remember').checked = false; app.id('p4remember').onchange();
+  assert.deepEqual(readMemory(app),{enabled:false});
+  change(app,'p4routine','work');
+  app.id('p4talk').onclick();
+  assert.deepEqual(readMemory(app),{enabled:false});
+  app = app.reload();
+  assert.equal(app.id('p4remember').checked,false);
+  assert.equal(app.id('p4routine').value,'balanced');
+  app.id('p4remember').checked = true; app.id('p4remember').onchange();
+  app.id('p4clearMemory').onclick(); assert.equal(readMemory(app),null);
+  assert.equal(app.id('p4style').value,'playful');
+});
+test('Phase 4: time-aware dialogue updates at local hour boundaries', async () => {
+  const app = setup();
+  assert.match(app.id('p4greeting').textContent,/早安/);
+  await app.advance(2*3600000);
+  assert.match(app.id('p4greeting').textContent,/午安/);
+  await app.advance(6*3600000);
+  assert.match(app.id('p4greeting').textContent,/晚上好/);
+  await app.advance(5*3600000);
+  assert.match(app.id('p4greeting').textContent,/夜深/);
+});
+test('Phase 4: emotional check-ins and recovery are ephemeral and never alter Notion', async () => {
+  let app = setup(); await app.login();
+  assert.equal(readMemory(app),null);
+  change(app,'p4feeling','stressed');
+  assert.match(app.id('p4dialogue').textContent,/不用現在全部解決/);
+  assert.match(app.id('p4recoveryStatus').textContent,/自行開啟/);
+  assert.equal(app.id('p4recovery').checked,false);
+  const requests = app.data.requests.length;
+  app.id('p4recovery').checked=true; app.id('p4recovery').onchange();
+  assert.match(app.id('p4dialogue').textContent,/不想做也可以休息/);
+  assert.match(app.id('p3mood').textContent,/陪妳慢慢來/);
+  assert.match(app.id('p3dialogue').textContent,/任務不必急著完成/);
+  assert.equal(app.data.requests.length,requests);
+  assert.equal(readMemory(app),null);
+  await app.refresh();
+  assert.equal(app.id('liveTasks').querySelectorAll('input').length,2);
+  assert.equal(app.data.requests.filter(r=>r.method==='PATCH').length,0);
+  app = app.reload(); await app.flush();
+  assert.equal(app.id('p4feeling').value,''); assert.equal(app.id('p4recovery').checked,false);
+  change(app,'p4feeling','tired');
+  app.id('p4recovery').checked=true; app.id('p4recovery').onchange();
+  app.id('lockNotion').onclick();
+  assert.equal(app.id('p4feeling').value,''); assert.equal(app.id('p4recovery').checked,false);
+  assert.match(app.id('p3dialogue').textContent,/已鎖定/);
+  assert.equal(readMemory(app),null);
+});
+test('Phase 4: non-streak affinity and milestone memory with daily deduplication', async () => {
+  let app = setup();
+  app.id('p4talk').onclick(); app.id('p4talk').onclick();
+  assert.equal(readMemory(app).days,1);
+  assert.match(app.id('p4affinity').textContent,/小浪花/);
+  app = app.reload(); app.id('p4talk').onclick();
+  assert.equal(readMemory(app).days,1);
+  await app.advance(2*86400000); app.id('p4talk').onclick(); assert.equal(readMemory(app).days,2);
+  await app.advance(86400000); app.id('p4talk').onclick();
+  assert.match(app.id('p4affinity').textContent,/海風紀念/);
+  app.id('task').value='private local task'; app.id('taskform').onsubmit(eventStub());
+  const task=app.id('tasks').querySelectorAll('input')[0]; task.checked=true; task.onchange();
+  assert.match(app.id('p4badges').textContent,/完成一件小事/);
+  app.run("mode('study');start()"); await app.advance(25*60000);
+  assert.match(app.id('p4badges').textContent,/完成專注時段/);
+  app.id('p3rest').onclick(); assert.match(app.id('p4badges').textContent,/給自己休息/);
+  assert.equal(readMemory(app).badges,7);
+  assert.equal(readMemory(app).days,3);
+  assert(!JSON.stringify(readMemory(app)).includes('private'));
+});
+test('Phase 4: opt-in local voice and no remote voice fallback', () => {
+  const voice = { voices:[{lang:'zh-TW',localService:false},{lang:'zh-HK',localService:true},{lang:'zh-TW',localService:true}],spoken:[] };
+  const app = setup({voice});
+  assert.equal(voice.spoken.length,0);
+  change(app,'p4voice','slow');
+  app.id('p4speak').onclick();
+  assert.equal(voice.spoken.length,1);
+  assert.equal(voice.spoken[0].voice.localService,true);
+  assert.equal(voice.spoken[0].lang,'zh-TW');
+  assert.equal(voice.spoken[0].rate,.82);
+  voice.voices=[{lang:'zh-TW',localService:false}];
+  app.id('p4speak').onclick(); assert.equal(voice.spoken.length,1);
+  assert.match(app.id('p4voiceStatus').textContent,/不會改用網路語音/);
+});
+test('Phase 4: malformed and untrusted preference values fall back safely', () => {
+  const app = setup();
+  app.data.local.set(MEMORY,JSON.stringify({style:'<script>',routine:'confidential schedule',voice:'unexpected',days:-2,lastDay:'secret',badges:100,feeling:'tired'}));
+  const fresh=app.reload();
+  assert.equal(fresh.id('p4style').value,'playful');
+  assert.equal(fresh.id('p4routine').value,'balanced');
+  assert.equal(fresh.id('p4voice').value,'normal');
+  assert.equal(fresh.id('p4feeling').value,'');
+  fresh.id('p4talk').onclick();
+  assert.equal(readMemory(fresh).days,1);
+  assert(!JSON.stringify(readMemory(fresh)).includes('feeling'));
+});
