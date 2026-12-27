@@ -53,6 +53,7 @@ async function main() {
           const months=params.get('window')==='13'?[{month,entries},{month:'2027-01',entries:[{name:'New Year (mock)',first:'2027-01-01',last:'2027-01-01',start:'2027-01-01',end:null,tags:['Holiday'],icon:null}]},{month:'2027-02',entries:[{name:'CNY (mock)',first:'2027-02-06',last:'2027-02-06',start:'2027-02-06',end:null,tags:['Holiday'],icon:null}]}]:undefined;
           return route.fulfill({headers,json:{success:true,month,entries,months}});
         }
+        if(request.url().endsWith('/focus-calendar')){const x=request.postDataJSON();assert(['work','study','rest'].includes(x.mode));const names={rest:'Resting',study:'Studying',work:'Working'},name=names[x.mode];return route.fulfill({headers,json:{success:true,mode:x.mode,date:'2026-12-25',created:true,entry:{name,first:'2026-12-25',last:'2026-12-25',start:'2026-12-25',end:null,tags:[name.toLowerCase()],icon:{kind:'emoji',value:'🩵'}}}})}
         if(request.url().includes('/memory')){
           if(request.method()==='PATCH'){const x=request.postDataJSON();if(x.epoch!==book.epoch)return route.fulfill({status:409,headers,json:{success:false}});if(x.action==='reset')book={days:0,lastDay:'',badges:0,epoch:book.epoch+1};else{book.days=1;book.lastDay='2026-12-25';book.badges|=x.badge;}}
           return route.fulfill({headers,json:{success:true,scrapbook:book}});
@@ -372,5 +373,16 @@ test('Shared links and today calendar require the same key; lock removes private
   assert.equal(await page.locator('.p3notionChip').count(),0);
   assert.equal(await page.locator('#p3todayAgendaRows li').count(),0);
   assert.equal(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('MOCK_PRIVATE_AGENDA'))),false);
+});
+test('Unlock gates focus start write, deduplicates repeated starts and keeps calendar snapshot fixed',async({page,has,login})=>{
+  let writes=[];page.on('request',r=>{if(r.url().endsWith('/focus-calendar')&&r.method()==='POST')writes.push(r.postDataJSON())});
+  const start=page.getByRole('button',{name:'開始',exact:true});
+  const reset=page.getByRole('button',{name:'重設',exact:true});
+  await page.locator('#focus-rest').click();await start.click();await reset.click();assert.equal(writes.length,0);
+  await login();await has('#p3calendar','MOCK_PRIVATE_AGENDA');await start.click();await has('#focusCalendarStatus','已加入許願池：休息');
+  assert.deepEqual(writes,[{mode:'rest'}]);
+  await reset.click();await start.click();await page.clock.fastForward(1000);assert.equal(writes.length,1);
+  assert.equal(await page.locator('#p3calendar .p3notionChip').count(),3);await has('#p3calendar','休息');
+  await page.locator('#lockNotion').click();await reset.click();await start.click();assert.equal(writes.length,1);
 });
 main().catch(error => { console.error(error); process.exitCode = 1; });

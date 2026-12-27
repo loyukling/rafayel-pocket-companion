@@ -109,6 +109,7 @@ function setup(shared = {}) {
         const month=new URL(_url).searchParams.get('month');
         return {status:200,ok:true,json:async()=>({success:true,month,entries:[{name:'MOCK_PRIVATE_AGENDA',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['work'],icon:{kind:'emoji',value:'🩵'}},{name:'Working',first:month+'-25',last:month+'-25',start:month+'-25',end:null,tags:['working'],icon:null}]})};
       }
+      if(_url.endsWith('/focus-calendar')) {const x=JSON.parse(opts.body);return {status:200,ok:true,json:async()=>({success:true,mode:x.mode,date:'2026-12-25',created:true,entry:{name:x.mode==='rest'?'Resting':x.mode==='study'?'Studying':'Working',first:'2026-12-25',last:'2026-12-25',start:'2026-12-25',end:null,tags:[x.mode==='rest'?'resting':x.mode==='study'?'studying':'working'],icon:null}})}}
       if (_url.includes('/memory')) {
         data.book ||= {days:0,lastDay:'',badges:0,epoch:0};
         if(opts.method==='PATCH') {

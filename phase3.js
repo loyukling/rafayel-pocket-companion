@@ -147,6 +147,19 @@
     lastDiaryPaint='';showYear();
     id('p3todayAgenda').hidden=true;
   });
+  window.addEventListener('rafayel:focus-calendar-created',event=>{
+    if(!privateCalendarReady)return;
+    const e=event.detail;
+    if(!e||typeof e.first!=='string'||!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(e.first)||e.first!==e.last||!Array.isArray(e.tags)||!e.tags.some(t=>Object.hasOwn(modeNames,t)&&e.name?.toLowerCase()===t))return;
+    const month=e.first.slice(0,7);
+    // An unseen month will be read normally when opened; never replace its full calendar with a lone card.
+    if(!privateMonthCache.has(month))return;
+    const prior=privateMonthCache.get(month),exists=prior.findIndex(x=>x.first===e.first&&x.last===e.last&&x.name?.toLowerCase()===e.name.toLowerCase()&&x.tags?.some(t=>e.tags.includes(t)));
+    if(exists>=0&&prior[exists].icon)return;
+    const next=exists>=0?prior.map((x,j)=>j===exists?{...x,icon:e.icon||x.icon}:x):[...prior,e].sort((a,b)=>a.start.localeCompare(b.start)||a.name.localeCompare(b.name));
+    privateMonthCache.set(month,next);
+    if(month===calendarMonthKey()){selectPrivateMonth(month);showYear();}
+  });
   window.addEventListener('rafayel:calendar-loading',event=>{
     const month=event.detail?.month||calendarMonthKey();if(month!==calendarMonthKey())return;
     selectPrivateMonth(month);id('p3todayAgendaRows').replaceChildren();
