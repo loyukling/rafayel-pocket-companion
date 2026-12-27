@@ -564,3 +564,19 @@ test('Phase 4 privacy notice is nested inside collapsed personal settings', () =
   assert.equal((source.match(/復原模式僅暫存於本頁/g)||[]).length, 1);
 });
 
+
+
+test('separate focus and rest counters, calendar navigation and journal opt-out',async()=>{
+  const app=setup();await app.login();
+  app.run("mode('study');start()");await app.advance(25*60000);
+  app.run("mode('rest');start()");await app.advance(5*60000);
+  assert.match(app.id('stats').textContent,/專注時段：1 · 休息時段：1/);
+  assert.equal(app.id('focus-rest').getAttribute('aria-pressed'),'true');
+  app.id('p3prev').onclick();assert.match(app.id('p3yearSummary').textContent,/11 月/);
+  assert.equal(app.id('p3annual').hidden,false);
+  app.id('p3today').onclick();assert.match(app.id('p3yearSummary').textContent,/12 月/);
+  app.id('p3journalSync').checked=false;app.id('p3journalSync').onchange();
+  const before=app.data.requests.filter(r=>r.url.includes('/journal')).length;
+  await app.advance(150000);assert.equal(app.data.requests.filter(r=>r.url.includes('/journal')).length,before);
+  assert.match(app.id('p3journalStatus').textContent,/停用/);
+});
