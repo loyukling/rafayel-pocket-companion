@@ -63,6 +63,8 @@ body[data-p6-motion="on"] #p6portrait.p6-tapped::after { animation: p6-ripple .9
   0% { opacity: .95; transform: scale(.94); border-width: 3px; }
   100% { opacity: 0; transform: scale(1); border-width: 1px; }
 }
+/* Keep the speech close to the interaction controls, wrapping naturally. */
+main #line { min-height: 0; margin: 12px 0 4px; line-height: 1.45; overflow-wrap: anywhere; }
 #p6bar { text-align: center; }
 #p6bar #p6visualMood { font-size: .9rem; margin: 5px 0 8px; color: #2e486d; }
 #p6bar details { text-align: left; margin: 8px auto 0; max-width: 400px; }
@@ -75,7 +77,7 @@ body[data-p6-mini="on"] main > section:not([data-p6-panel="pet"]):not([data-p6-p
 body[data-p6-mini="on"] main > section { margin: 8px 0; padding: 14px; }
 body[data-p6-mini="on"] #p6portrait { width: min(100%, 220px); --p6-lift: -9px; }
 body[data-p6-mini="on"] #clock { font-size: 38px; margin: 8px 0; }
-body[data-p6-mini="on"] #line { min-height: 0; margin: 9px 0; }
+body[data-p6-mini="on"] #line { margin: 9px 0 4px; }
 body[data-p6-mini="on"] #p6bar details, body[data-p6-mini="on"] #p6install { display: none; }
 @media (prefers-reduced-motion: reduce) {
   #p6portrait, #p6portrait.p6-tapped, #p6portrait::before, #p6portrait::after { animation: none !important; transform: none !important; }
