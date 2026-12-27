@@ -176,7 +176,8 @@
     privateMonthCache.clear();privateMonth='';privateEvents=[];privateCalendarReady=false;paintedPrivateMonth='';paintedPrivateEvents=null;
     delete id('p3yearDetails').dataset.privateCalendar;
     id('p3todayAgendaRows').replaceChildren();id('p3todayAgendaStatus').textContent='';id('p3todayAgenda').hidden=true;
-    lastDiaryPaint='';showYear();
+    if(privateDialogue)message('私人行程已收起。今天想聊什麼，都可以慢慢來。');
+    closeTalkChoices();lastDiaryPaint='';showYear();
   });
   function showYear(){
     const now=new Date(),year=String(viewYear);
@@ -272,14 +273,17 @@
   let active = null, selectedMode = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
-  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><div id="p3monthNav"><button type="button" id="p3prev" aria-label="上個月">‹</button><p id="p3yearSummary"></p><button type="button" id="p3next" aria-label="下個月">›</button><button type="button" id="p3today">本月</button></div><div class="p3calendarFrame"><div id="p3calendar" role="group" aria-label="每月陪伴月曆" hidden></div><table id="p3yearTable" style="width:100%;table-layout:fixed;border-collapse:collapse;height:100%;text-align:center;font-size:clamp(0.7rem,2.25vw,0.9rem);line-height:1.15;overflow-wrap:anywhere" hidden><thead><tr><th scope="col" id="p3dateHeading">日期</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table></div><p id="p3dayDetail" role="status">選擇日期查看詳細時間。</p><p id="p3monthTotal"></p><div id="p3todayAgenda" hidden><p id="p3todayAgendaStatus" role="status"></p><ul id="p3todayAgendaRows"></ul></div><details id="p3annualDetails"><summary>年度回顧</summary><div id="p3annual" hidden><div class="p3annualChart"><div id="p3annualPie" role="img" aria-label="年度時間圓餅圖"></div><div id="p3annualRows"></div></div><p id="p3annualTotal"></p></div><p id="p3journalStatus" role="status"></p><label><input type="checkbox" id="p3journalSync"> 同步年度日誌至 Notion</label><p><small>關閉後本機繼續記錄，不讀寫 Notion 日誌；既有雲端紀錄請在 Notion 管理。</small></p><p><small>陪伴以小窩開啟的日期計算；• 表示當天有陪伴，工作／讀書／休息以時、分顯示；— 表示尚無紀錄。全年可查看年度回顧；點擊日期查看詳細時間。</small></p><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；開啟日誌同步且 Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p></details></div>';
+  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3talkChoices" hidden role="group" aria-label="今天的心情"><p>今天過得怎麼樣？</p><button type="button" id="p3talkGood">還不錯</button><button type="button" id="p3talkTired">有點累</button><button type="button" id="p3talkStress">壓力有點大</button><button type="button" id="p3talkSkip">先陪陪我</button></div><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><div id="p3monthNav"><button type="button" id="p3prev" aria-label="上個月">‹</button><p id="p3yearSummary"></p><button type="button" id="p3next" aria-label="下個月">›</button><button type="button" id="p3today">本月</button></div><div class="p3calendarFrame"><div id="p3calendar" role="group" aria-label="每月陪伴月曆" hidden></div><table id="p3yearTable" style="width:100%;table-layout:fixed;border-collapse:collapse;height:100%;text-align:center;font-size:clamp(0.7rem,2.25vw,0.9rem);line-height:1.15;overflow-wrap:anywhere" hidden><thead><tr><th scope="col" id="p3dateHeading">日期</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table></div><p id="p3dayDetail" role="status">選擇日期查看詳細時間。</p><p id="p3monthTotal"></p><div id="p3todayAgenda" hidden><p id="p3todayAgendaStatus" role="status"></p><ul id="p3todayAgendaRows"></ul></div><details id="p3annualDetails"><summary>年度回顧</summary><div id="p3annual" hidden><div class="p3annualChart"><div id="p3annualPie" role="img" aria-label="年度時間圓餅圖"></div><div id="p3annualRows"></div></div><p id="p3annualTotal"></p></div><p id="p3journalStatus" role="status"></p><label><input type="checkbox" id="p3journalSync"> 同步年度日誌至 Notion</label><p><small>關閉後本機繼續記錄，不讀寫 Notion 日誌；既有雲端紀錄請在 Notion 管理。</small></p><p><small>陪伴以小窩開啟的日期計算；• 表示當天有陪伴，工作／讀書／休息以時、分顯示；— 表示尚無紀錄。全年可查看年度回顧；點擊日期查看詳細時間。</small></p><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；開啟日誌同步且 Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p></details></div>';
   id('clock').closest('section').after(panel);
+  id('p3talkChoices').hidden=true;
 
   function setText(name, value) {
     const output = id(name);
     if (output.textContent !== value) output.textContent = value;
   }
-  function message(text) { setText('p3dialogue', text); }
+  let privateDialogue = false;
+  function message(text, isPrivate=false) { privateDialogue=isPrivate; setText('p3dialogue', text); }
+  function closeTalkChoices() { id('p3talkChoices').hidden=true; }
   function persist() {
     try { localStorage.setItem(STORAGE, JSON.stringify(stats)); storageAvailable = true; }
     catch { storageAvailable = false; }
@@ -379,6 +383,47 @@
     return varied(['已經完成 '+done+' 項，還有 '+left+' 項。','今天的 '+done+' 項成果很值得肯定。','又往前走了 '+done+' 小步，剩下的慢慢來。','哼，'+done+' 項已經搞定啦。','還有 '+left+' 項，先看看哪一件最重要。','妳已經完成 '+done+' 項任務，喘口氣也可以。','別小看已完成的 '+done+' 項喔。','清單正在變短，妳的努力都算數。']);
   }
   function talk() { message(contextual()); }
+  // Explicit companionship actions use the already authenticated, fixed calendar
+  // snapshot for today's date, never the currently selected month or a new network request.
+  // The agenda is planned activity, not evidence of completion.
+  function todayCompanionContext() {
+    if (syncState!=='connected'||!journalUnlocked||!privateCalendarReady) return null;
+    const date=day(), entries=privateMonthCache.get(date.slice(0,7));
+    const agenda=Array.isArray(entries)?entries.filter(e=>typeof e.first==='string'&&typeof e.last==='string'&&e.first<=date&&date<=e.last):null;
+    return {agenda, done:current?.completed||0, total:current?.total||0};
+  }
+  function agendaNames(entries) {
+    return [...new Set(entries.map(eventName).map(n=>n.replace(/\s+/g,' ').trim()).filter(Boolean))].slice(0,2).map(n=>'「'+(n.length>60?n.slice(0,57)+'…':n)+'」').join('、');
+  }
+  function todayReflection(context) {
+    const names=context.agenda&&agendaNames(context.agenda);
+    const plan=names?'今天的行程有'+names+(context.agenda.length>2?'等安排。':'。'):context.agenda?'今天的許願池沒有安排。':'今天的行程暫時未載入。';
+    const progress=context.total?'即時任務已完成 '+context.done+'／'+context.total+' 項。':'今天沒有讀到即時待辦。';
+    const ending=recovery?'先不急著完成任何事，妳可以慢慢休息。':context.done>0?'妳已經努力過了，記得也替自己留一點時間。':'想先從哪一件開始，還是先喘口氣，都由妳決定。';
+    return '保鏢小姐，'+plan+progress+ending;
+  }
+  function openTodayTalk() {
+    const context=todayCompanionContext();
+    if(context){closeTalkChoices();message(todayReflection(context),true);return;}
+    id('p3talkChoices').hidden=false;
+    message('保鏢小姐，今天想聊聊嗎？點一下最接近妳現在的感覺就好。');
+  }
+  const localMoodReplies={
+    good:['今天過得還不錯？那就把這份好心情留給自己。','哼哼，有一點值得開心的事情就很棒嘛。'],
+    tired:['累了就先坐一會兒。妳不需要證明自己有多努力。','保鏢小姐，今天先留點力氣給自己吧。'],
+    stress:['先不要一次想完所有事情。慢慢呼吸，妳可以停一下。','事情再多也不用一口氣處理，現在先照顧自己。'],
+    skip:['不用解釋今天發生什麼，安靜地待一會兒也好。','那就先陪妳吹吹海風吧，不急著說話。']
+  };
+  for(const [name,kind] of [['p3talkGood','good'],['p3talkTired','tired'],['p3talkStress','stress'],['p3talkSkip','skip']]){
+    id(name).onclick=()=>{closeTalkChoices();message(varied(localMoodReplies[kind]));};
+  }
+  function restReflection() {
+    const context=todayCompanionContext();
+    if(!context)return varied(restOpen,['想繼續、再休息一下，或什麼都不做，都可以。','妳自己決定下一步，不用急。']);
+    const progress=context.done>0?'妳剛才的努力值得肯定：即時任務已完成 '+context.done+'／'+context.total+' 項。':'休息本身就值得肯定，不需要先完成任務才可以休息。';
+    const names=context.agenda&&agendaNames(context.agenda);
+    return '歡迎回來，保鏢小姐。'+progress+(names?'今天的行程包含'+names+'，不用急著趕。':'')+'想繼續工作、讀書，或再休息一會兒，都由妳決定。';
+  }
   function celebrate(count) {
     stats.completed += count;
     const j=journalRow(stats.date);j.visited=true;j.tasks+=count;journalPersist(true);
@@ -405,7 +450,7 @@
     previous = next;
     current = nextProgress;
     syncState = 'connected';
-    journalUnlocked=true;void syncJournal();
+    closeTalkChoices();journalUnlocked=true;void syncJournal();
     if (added) celebrate(added);
     else if (changed) talk();
     paint();
@@ -424,7 +469,7 @@
     previous = null;
     current = null;
     syncState = 'locked';
-    journalUnlocked=false;journalGeneration++;journalAbort?.abort();journalAbort=null;journalBusy=false;remoteDiary=[];lastJournalRequest=0;journalStatus=journalSync?'本機紀錄':'日誌雲端同步已停用';
+    closeTalkChoices();journalUnlocked=false;journalGeneration++;journalAbort?.abort();journalAbort=null;journalBusy=false;remoteDiary=[];lastJournalRequest=0;journalStatus=journalSync?'本機紀錄':'日誌雲端同步已停用';
     message('陪伴已鎖定。想聊天的時候，我就在這裡。');
     showYear();
     paint();
@@ -506,8 +551,13 @@
     showYear();if(journalSync)void syncJournal(true,true);
   };
   id('p3prev').onclick=()=>selectMonth(-1);id('p3next').onclick=()=>selectMonth(1);id('p3today').onclick=()=>selectMonth(0);
-  id('p3talk').onclick = () => { advance(); talk(); paint(); };
-  id('p3rest').onclick = () => { advance(); rested(); paint(); };
+  id('p3talk').onclick = () => { advance(); openTodayTalk(); paint(); };
+  id('p3rest').onclick = () => {
+    advance();closeTalkChoices();rested();
+    window.dispatchEvent(new Event('rafayel:rest-choice'));
+    const context=todayCompanionContext();
+    message(restReflection(),!!context);paint();
+  };
   // Flush on navigation and catch up after timer throttling or page visibility changes.
   window.addEventListener('pagehide', () => { advance(); journalPersist(true); });
   document.addEventListener('visibilitychange', () => { if(!document.hidden)visitJournal();advance(); paint();if(!document.hidden)void syncJournal(); });

@@ -386,4 +386,27 @@ test('Private companion and Notion panels stay equal with expanded content on al
   await page.locator('#lockNotion').click();await equal();
   await page.locator('#p6mini').click();assert.equal(await page.locator('#p4NotionPair').isVisible(),false);
 });
+
+test('Companion buttons use local check-in or authenticated today agenda, no private residue', async ({page,has,login,requests})=>{
+  await page.locator('#p3talk').click();
+  assert.equal(await page.locator('#p3talkChoices').isVisible(),true);
+  await page.locator('#p3talkTired').click();
+  assert.match(await page.locator('#p3dialogue').textContent(),/累了|力氣/);
+  assert.equal(requests(),0);
+  await login();
+  await page.locator('#p3talk').click();
+  await has('#p3dialogue','MOCK_PRIVATE_AGENDA');
+  await has('#p3dialogue','完成 1／2 項');
+  await page.locator('#p3next').click();
+  await page.locator('#p3talk').click();
+  await has('#p3dialogue','MOCK_PRIVATE_AGENDA');
+  await page.locator('#p4recovery').check();
+  await page.locator('#p3rest').click();
+  assert.equal(await page.locator('#p4recovery').isChecked(),false);
+  await has('#p3dialogue','完成 1／2 項');
+  await page.locator('#lockNotion').click();
+  assert.doesNotMatch(await page.locator('#p3dialogue').textContent(),/MOCK_PRIVATE_AGENDA/);
+  await page.locator('#p3rest').click();
+  assert.doesNotMatch(await page.locator('#p3dialogue').textContent(),/MOCK_PRIVATE_AGENDA|1／2/);
+});
 main().catch(error => { console.error(error); process.exitCode = 1; });

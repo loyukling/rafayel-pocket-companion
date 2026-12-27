@@ -484,6 +484,7 @@
     render();
   });
   window.addEventListener('rafayel:sync-failed', () => { taskState = 'unknown'; render(); });
+  window.addEventListener('rafayel:rest-choice', () => { if(recovery) setRecovery(false); });
   window.addEventListener('rafayel:rested', () => { afterFocus = false; if (focusIntent === 'rest') focusIntent = ''; rememberVisit('rest'); render(); });
   window.addEventListener('rafayel:locked', () => {
     clearDotStatus();

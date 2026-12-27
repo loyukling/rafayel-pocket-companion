@@ -676,3 +676,31 @@ test('Private calendar and shared links load only after the same key; lock purge
   const prior=app.data.requests.length;await app.advance(180000);assert.equal(app.data.requests.length,prior);
 });
 
+
+test('Explicit companion buttons: locked mood, authenticated today context, month navigation and lock privacy', async()=>{
+  const app=setup();
+  app.id('p3talk').onclick();
+  assert.equal(app.id('p3talkChoices').hidden,false);
+  app.id('p3talkTired').onclick();
+  assert.equal(app.id('p3talkChoices').hidden,true);
+  assert.match(app.id('p3dialogue').textContent,/累了|力氣/);
+  assert.equal(app.data.requests.length,0);
+  await app.login();await app.flush();
+  const requests=app.data.requests.filter(x=>x.url.includes('calendar-month')).length;
+  app.id('p3talk').onclick();
+  assert.match(app.id('p3dialogue').textContent,/MOCK_PRIVATE_AGENDA/);
+  assert.match(app.id('p3dialogue').textContent,/完成 1／2 項/);
+  assert.equal(app.data.requests.filter(x=>x.url.includes('calendar-month')).length,requests);
+  app.id('p3next').onclick();await app.flush();
+  app.id('p3talk').onclick();assert.match(app.id('p3dialogue').textContent,/MOCK_PRIVATE_AGENDA/);
+  app.id('p4recovery').checked=true;app.id('p4recovery').onchange();
+  app.id('p3rest').onclick();await app.flush();
+  assert.equal(app.id('p4recovery').checked,false);
+  assert.match(app.id('p3dialogue').textContent,/完成 1／2 項/);
+  assert.match(app.id('p3dialogue').textContent,/MOCK_PRIVATE_AGENDA/);
+  assert.equal([...app.data.local.values()].some(x=>x.includes('MOCK_PRIVATE_AGENDA')),false);
+  app.id('lockNotion').onclick();await app.flush();
+  assert.doesNotMatch(app.id('p3dialogue').textContent,/MOCK_PRIVATE_AGENDA/);
+  app.id('p3rest').onclick();assert.doesNotMatch(app.id('p3dialogue').textContent,/MOCK_PRIVATE_AGENDA|1／2/);
+  app.id('p3talk').onclick();assert.equal(app.id('p3talkChoices').hidden,false);
+});
