@@ -32,6 +32,74 @@
     } catch { return defaults(); }
   }
   let memory = read();
+  // Notion is the authoritative shared book. Retain the legacy local book separately,
+  // never upload historical counts or overwrite a remote book with a local total.
+  const MEMORY_URL = 'https://rafayel-notion-api.krystaloyukling.workers.dev/memory';
+  let sharedBook = null, sharedReady = false, sharedBusy = false, sharedGeneration = 0;
+  let sharedAbort = null, pendingBadge = 0, pendingVisit = false, lastSharedRead = -Infinity;
+  let sharedStatus = '尚未連線 · 本機紀念冊';
+  function stopShared(status) {
+    sharedGeneration++; sharedAbort?.abort(); sharedAbort = null;
+    sharedReady = false; sharedBusy = false; sharedBook = null; pendingBadge = 0;
+    pendingVisit = false; lastSharedRead = -Infinity; sharedStatus = status;
+  }
+  function validShared(b) {
+    return b && Number.isSafeInteger(b.days) && b.days >= 0 && b.days <= 36500 &&
+      Number.isSafeInteger(b.badges) && b.badges >= 0 && b.badges <= 7 &&
+      Number.isSafeInteger(b.epoch) && b.epoch >= 0 && b.epoch < Number.MAX_SAFE_INTEGER &&
+      typeof b.lastDay === 'string' && (b.days === 0 ? b.lastDay === '' && b.badges === 0 : /^\d{4}-\d{2}-\d{2}$/.test(b.lastDay));
+  }
+  async function syncShared(reset = false) {
+    if (!memory.enabled || !sharedReady || sharedBusy) return;
+    let key; try { key = sessionStorage.getItem('rafayel-companion-session-v2'); } catch { return; }
+    if (!key) return;
+    if (!reset && !pendingVisit && Date.now()-lastSharedRead < 30000) return;
+    sharedBusy = true; const generation = sharedGeneration;
+    const controller = new AbortController(); sharedAbort = controller;
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    const headers = {Authorization:'Bearer '+key,'Content-Type':'application/json'};
+    const options = {headers,cache:'no-store',credentials:'omit',signal:controller.signal};
+    const stillCurrent = () => generation === sharedGeneration && memory.enabled && !controller.signal.aborted;
+    async function request(body) {
+      const response = await fetch(MEMORY_URL, body ? {...options,method:'PATCH',body:JSON.stringify(body)} : options);
+      if(response.status===409) throw Error('memory_changed');
+      if (!response.ok) throw Error('unavailable');
+      const data = await response.json();
+      if (!data.success || !validShared(data.scrapbook)) throw Error('invalid');
+      return data.scrapbook;
+    }
+    try {
+      // Always read before writing, including after a reset on another device.
+      const book = await request(); if (!stillCurrent()) return;
+      const previous = sharedBook; sharedBook = book; lastSharedRead = Date.now();
+      if (previous && book.epoch !== previous.epoch) { pendingVisit=false; pendingBadge=0; }
+      if (reset) {
+        pendingVisit=false; pendingBadge=0;
+        const updated = await request({action:'reset',epoch:book.epoch});
+        if (!stillCurrent()) return; sharedBook=updated;
+        sharedStatus='Notion 紀念冊已清除（本機紀念冊與年度日誌不受影響）';
+      } else if (pendingVisit) {
+        const badge=pendingBadge; pendingVisit=false; pendingBadge=0;
+        try {
+          const updated=await request({action:'visit',badge,epoch:book.epoch});
+          if (!stillCurrent()) return; sharedBook=updated;
+        } catch (e) {
+          if (stillCurrent() && e.message!=='memory_changed') { pendingVisit=true; pendingBadge|=badge; }
+          throw e;
+        }
+        sharedStatus='Notion 共享紀念冊已同步';
+      } else sharedStatus='Notion 共享紀念冊已同步';
+    } catch (e) {
+      if (generation===sharedGeneration) {
+        if(e.message==='memory_changed'){sharedBook=null;pendingVisit=false;pendingBadge=0;lastSharedRead=-Infinity;}
+        sharedStatus=reset?'未能確認雲端清除，請重新同步確認。':'共享紀念冊暫未同步；本機紀錄保留。';
+      }
+    } finally {
+      clearTimeout(timeout);
+      if(generation===sharedGeneration){sharedBusy=false;sharedAbort=null;render();}
+    }
+  }
+
   let recovery = false, quote = 0;
   let focusIntent = '', afterFocus = false, taskState = 'unknown', adaptiveMode = 'balanced';
   const panel = document.createElement('section');
@@ -54,9 +122,11 @@
       <p><small id="p4aiStatus" role="status"></small></p>
       <button type="button" id="p4aiEnable" hidden>啟用裝置 AI（可能需要下載模型）</button>
       <p><label><input type="checkbox" id="p4remember"> 記住非敏感的偏好與紀念冊</label></p>
-      <button type="button" id="p4clearMemory">清除陪伴記憶</button>
+      <button type="button" id="p4clearMemory">清除本機紀念冊</button>
+      <button type="button" id="p4clearShared" disabled>清除 Notion 共享紀念冊</button>
+      <p id="p4sharedStatus" role="status"></p>
       <p id="p4memoryStatus" role="status"></p>
-      <p id="p4privacyNotice"><small>復原模式僅暫存於本頁，重新整理或鎖定即清除。選擇性保存固定偏好與紀念冊數字；不保存心情、對話、任務內容、金鑰或個人日程。不會因沒登入或休息而扣分。</small></p>
+      <p id="p4privacyNotice"><small>復原模式僅暫存於本頁，重新整理或鎖定即清除。選擇性保存固定偏好與紀念冊數字；解鎖後同步共享紀念冊，停用即停止讀寫，但不刪除既有雲端資料。年度日誌與分頁金鑰另行管理。不保存心情、對話或任務內容於紀念冊。不會因沒登入或休息而扣分。</small></p>
     </details>`;
   id('p3mood').closest('section').after(panel);
   function setText(name, value) {
@@ -72,7 +142,7 @@
   }
   function memoryStatus() {
     setText('p4memoryStatus', !storageOK ? '瀏覽器無法儲存記憶，目前只在此頁暫存。' :
-      memory.enabled ? '非敏感偏好與紀念冊會保存在此瀏覽器，可隨時清除。' : '本機記憶已停用，這一頁的互動不會保存。');
+      memory.enabled ? '本機與 Notion 紀念冊分別保存；可各自清除。' : '本機記憶已停用，這一頁的互動不會保存。');
   }
   function settings() {
     setText('p4style', '傲嬌碎嘴魚');
@@ -317,10 +387,13 @@
     setText('p4dialogue', respond());
     setText('p4recoveryStatus', recovery ? '復原模式已開啟：不催促完成任務。保留原本的專注計時、Notion 同步與統計。若需要，請自行暫停計時。' :
       '想休息時，可以隨時開啟。');
-    const level = memory.days >= 7 ? '星海收藏' : memory.days >= 3 ? '海風紀念' : memory.days >= 1 ? '小浪花' : '初見海洋';
-    setText('p4affinity', level + ' · 累計陪伴紀念日 ' + memory.days + ' 天（不必連續；不會扣分）');
+    const book = sharedBook || memory;
+    const level = book.days >= 7 ? '星海收藏' : book.days >= 3 ? '海風紀念' : book.days >= 1 ? '小浪花' : '初見海洋';
+    setText('p4affinity', level + ' · 累計陪伴紀念日 ' + book.days + ' 天（不必連續；不會扣分）');
+    setText('p4sharedStatus', sharedStatus);
+    id('p4clearShared').disabled = !memory.enabled || !sharedReady || sharedBusy || !sharedBook;
     const badges = Object.entries({ task:'完成一件小事',focus:'完成專注時段',rest:'給自己休息' })
-      .filter(([key]) => memory.badges & badgeTypes[key]).map(([, label])=>'🐚 '+label);
+      .filter(([key]) => book.badges & badgeTypes[key]).map(([, label])=>'🐚 '+label);
     setText('p4badges', badges.length ? badges.join(' · ') : '紀念冊目前沒有收藏。休息和小小的進步都值得紀念。');
   }
   function mergeActivity() {
@@ -339,7 +412,7 @@
       memory.lastDay = date;
     }
     if (badgeTypes[type]) memory.badges |= badgeTypes[type];
-    if (memory.enabled) persist();
+    if (memory.enabled) { persist(); if(sharedReady){pendingVisit=true;pendingBadge|=badgeTypes[type]||0;void syncShared();} }
   }
   function setRecovery(value) {
     recovery = value === true;
@@ -362,15 +435,17 @@
       return;
     }
     clearDotStatus();
+    rememberVisit(); render();
     window.open(destination.origin + destination.pathname, '_blank', 'noopener,noreferrer');
   };
   id('p4recovery').onchange = () => setRecovery(id('p4recovery').checked);
   id('p4remember').onchange = () => {
     const enabled = id('p4remember').checked;
-    if (!enabled) memory = { ...defaults(), enabled: false };
-    else memory.enabled = true;
+    if (!enabled) { stopShared('共享記憶已停用'); memory = { ...defaults(), enabled: false }; }
+    else { memory.enabled = true; sharedReady = taskState !== 'unknown'; void syncShared(); }
     persist(); settings(); render();
   };
+  id('p4clearShared').onclick = () => { if(!id('p4clearShared').disabled && window.confirm('確定清除 Notion 共享紀念冊？所有裝置將顯示清除後的紀錄；年度日誌不受影響。')) void syncShared(true); };
   id('p4clearMemory').onclick = () => {
     const enabled = memory.enabled;
     memory = { ...defaults(), enabled };
@@ -400,22 +475,25 @@
     if (!Array.isArray(tasks)) return;
     // Reduce to a coarse state immediately. Never copy or retain task text or IDs.
     taskState = !tasks.length ? 'empty' : tasks.every(task => task?.checked === true) ? 'complete' : 'pending';
+    if(memory.enabled){sharedReady=true;void syncShared();}
     render();
   });
   window.addEventListener('rafayel:sync-failed', () => { taskState = 'unknown'; render(); });
   window.addEventListener('rafayel:rested', () => { afterFocus = false; if (focusIntent === 'rest') focusIntent = ''; rememberVisit('rest'); render(); });
   window.addEventListener('rafayel:locked', () => {
     clearDotStatus();
+    stopShared('已鎖定 · 本機紀念冊');
     taskState = 'unknown'; recentVisual = []; visualCursor = 0;
     cancelRequest(); requestKey = ''; suggestion = ''; attempted = false;
     if (recovery) setRecovery(false); else render();
   });
   window.addEventListener('storage', event => {
     if (event.key !== KEY && event.key !== null) return;
-    memory = read(); settings(); render();
+    memory = read(); if(!memory.enabled)stopShared('共享記憶已停用'); settings(); render();
   });
   setInterval(() => { if (!document.hidden) render(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
   window.addEventListener('pagehide', () => { clearDotStatus(); cancelRequest(); if (download) download.abort(); attempted = false; });
   settings(); render(); void checkModel();
 })();
+
