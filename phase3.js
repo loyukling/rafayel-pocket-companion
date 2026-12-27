@@ -175,8 +175,10 @@
   }
   function mood() {
     if (recovery) return '陪妳慢慢來 🫧';
+    if (active?.mode === 'rest') return '悠閒漂浮 🫧';
     if (reminded) return '關心妳 💜';
-    if (active?.mode === 'rest') return '陪妳休息 🫧';
+    if (active?.mode === 'study') return '認真陪讀 📖';
+    if (active?.mode === 'work') return '默默守候 🐟';
     if (active) return '專心陪伴 🌊';
     if (current?.total && current.completed === current.total) return '得意洋洋 ✨';
     if (current?.completed > 0 || stats.completed > 0 || stats.sessions > 0) return '替妳開心 ✨';
@@ -185,7 +187,7 @@
   function paint() {
     const moodText = mood();
     setText('p3mood', '傲嬌碎嘴魚的心情：' + moodText);
-    const visual = ({ '陪妳慢慢來 🫧':'recovery', '關心妳 💜':'concern', '陪妳休息 🫧':'rest', '專心陪伴 🌊':'focus', '得意洋洋 ✨':'proud', '替妳開心 ✨':'happy', '悠閒陪伴 🐟':'idle' })[moodText] || 'idle';
+    const visual = ({ '陪妳慢慢來 🫧':'recovery', '關心妳 💜':'concern', '悠閒漂浮 🫧':'rest', '認真陪讀 📖':'focus', '默默守候 🐟':'focus', '專心陪伴 🌊':'focus', '得意洋洋 ✨':'proud', '替妳開心 ✨':'happy', '悠閒陪伴 🐟':'idle' })[moodText] || 'idle';
     if (id('p3mood').dataset.visualMood !== visual) {
       id('p3mood').dataset.visualMood = visual;
       window.dispatchEvent(new CustomEvent('rafayel:visual-mood', { detail: { mood: visual, label: moodText } }));
