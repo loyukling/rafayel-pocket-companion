@@ -107,8 +107,8 @@
     <p id="p4greeting"></p>
     <p id="p4dialogue" aria-live="polite"></p>
     <div id="p4dotChat">
-      <button type="button" id="p4dotSend">💬 找傲嬌碎嘴魚聊天</button>
-       <a id="p4phone" href="shortcuts://run-shortcut?name=Call%20%E5%82%B2%E5%AC%8C%E7%A2%8E%E5%98%B4%E9%AD%9A" hidden>📞 打給傲嬌碎嘴魚</a>
+      <button type="button" id="p4dotSend" aria-label="找傲嬌碎嘴魚聊天">💬 找我聊天</button>
+       <a id="p4phone" href="shortcuts://run-shortcut?name=Call%20%E5%82%B2%E5%AC%8C%E7%A2%8E%E5%98%B4%E9%AD%9A" aria-label="打給傲嬌碎嘴魚" hidden>📞 打給我</a>
       <p id="p4dotStatus" role="status"></p>
     </div>
     <h3>復原模式</h3>
