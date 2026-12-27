@@ -272,6 +272,7 @@ test('annual pie keeps a 4.3% rest label inside the circle at all viewport sizes
 test('Spotify link is discreet, opens playlist externally and does not affect mini mode',async({page})=>{
   const button=page.locator('#musicToggle');
   assert.equal(await button.getAttribute('href'),'https://open.spotify.com/playlist/6KaW5YgXF9Pro6G2PbABbM');
+  assert.equal(await button.getAttribute('data-app-uri'),'spotify:playlist:6KaW5YgXF9Pro6G2PbABbM');
   assert.equal(await button.getAttribute('target'),'_blank');
   assert.equal(await button.getAttribute('rel'),'noopener noreferrer');
   assert.equal(await button.isEnabled(),true);

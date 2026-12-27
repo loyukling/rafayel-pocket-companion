@@ -36,7 +36,7 @@ No new paid APIs, embedded audio, or new 2.0 features.
 | Scrapbook | Local legacy book remains separate; after verified unlock, opt-in `/memory` reads the authoritative shared book, writes visit/badge updates with server epoch. Server uses Singapore date. Local history is not silently merged or uploaded. |
 | Companion | Traditional Chinese text, fixed personality, recovery mode (page-only), optional on-device model for selected context classifications; deterministic fallback. No free-text draft or automatic Dot conversation transmission. |
 | Chat and call | Configure the private Dot URL locally; chat opens validated HTTPS destination. iOS/iPadOS call uses the Shortcut named `Call 傲嬌碎嘴魚`. |
-| Spotify | Discreet 15 × 15 px logo link opens the selected playlist in a separate Spotify tab or app; no embedded audio, automatic playback or Spotify login within the companion. |
+| Spotify | Discreet 15 × 15 px logo link prefers the installed Spotify app via the playlist URI on a normal click. Ctrl/Cmd-click or the link's context menu retains the HTTPS playlist fallback. The OS/browser can prompt for permission to open external apps; no embedded audio, automatic playback or Spotify login within the companion. |
 | Mini and PWA | Compact portrait/focus view, system reduced-motion preference, static-only cache and install instructions. |
 
 GitHub Pages → authenticated HTTPS requests → Cloudflare Worker → Notion. The frontend includes no Notion integration token. Never put credentials or personal Notion page IDs in the public repository.
