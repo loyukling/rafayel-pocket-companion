@@ -222,9 +222,10 @@ test('Phase 6 browser mini mode, interactive portrait, accessible preferences an
   assert.equal(await page.locator('#p6motion').count(),0);
   assert.equal(await page.locator('#p6idle').count(),0);
   await page.emulateMedia({reducedMotion:'reduce'});
-  assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'off');
+  await page.waitForFunction(() => document.body.dataset.p6Motion === 'off');
+  assert.equal(await page.locator('#p6portrait').evaluate(el=>getComputedStyle(el).animationName),'none');
   await page.emulateMedia({reducedMotion:'no-preference'});
-  assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'on');
+  await page.waitForFunction(() => document.body.dataset.p6Motion === 'on');
   await page.reload();
   assert.equal(await page.locator('body').getAttribute('data-p6-motion'),'on');
 });
