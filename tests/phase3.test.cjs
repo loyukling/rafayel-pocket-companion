@@ -39,11 +39,12 @@ async function main() {
       let book={days:0,lastDay:'',badges:0,epoch:0};const journal=new Map();
       await page.route(endpoint.replace('/tasks','/**'), async route => {
         const request = route.request();
-        const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type', 'Access-Control-Allow-Methods': 'GET,PATCH,OPTIONS' };
+        const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS' };
         if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
         requests++;
         assert.equal(request.headers().authorization, 'Bearer ' + fakeKey);
         if (status !== 200) return route.fulfill({ status, headers, json: { success: false, error: 'mock error' } });
+        if(request.url().endsWith('/mood-log')){if(request.method()==='GET')return route.fulfill({headers,json:{success:true,available:true}});const x=request.postDataJSON();assert.deepEqual(Object.keys(x).sort(),['mood','recordId']);return route.fulfill({headers,json:{success:true,created:true,frequentStress:x.mood==='stress'}});}
         if(request.url().endsWith('/personal-links')){
           return route.fulfill({headers,json:{success:true,links:{notion:'https://app.notion.com/p/mock-shared',dot:'https://chatgpt.com/dots/mock-shared'}}});
         }
@@ -517,5 +518,16 @@ test('Private companion time-specific original lines are stable within a period 
  assert.match(await g(),/午安/);assert.notEqual(await d(),second);
  const values=await page.evaluate(()=>Object.entries(sessionStorage).filter(([key])=>key.startsWith('rafayel-p4-')));
  assert.equal(values.length,2);assert.ok(values.every(([,v])=>/^\d$/.test(v)));
+});
+test('Private mood save and repeated-stress support are explicit and locked',async({page,has,login})=>{
+ await page.locator('summary').filter({hasText:'個人陪伴設定與記憶'}).click();
+ await page.locator('#p4moodChoice').selectOption('stress');
+ await has('#p4moodAdvice','慢慢呼吸');
+ assert.equal(await page.locator('#p4moodSave').isEnabled(),false);
+ await login();await has('#p4moodSaveStatus','已連線');
+ await page.locator('#p4moodSave').click();
+ await has('#p4moodSaveStatus','已儲存');
+ await has('#p4moodAdvice','反覆記下壓力');
+ await page.locator('#lockNotion').click();assert.equal(await page.locator('#p4moodChoice').evaluate(e=>e.value),'');assert.equal(await page.locator('#p4moodAdvice').isVisible(),false);
 });
 main().catch(error => { console.error(error); process.exitCode = 1; });

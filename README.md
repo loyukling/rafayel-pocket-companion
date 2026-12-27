@@ -28,7 +28,7 @@ No new paid APIs or embedded audio. Version 2.0 is reserved for future major cap
 
 - The ocean scrapbook derives 88 optional cumulative-day milestones (days 2–701) from actual recorded visits, inspired by public fandom reference dates. Original milestone messages, no game bond scores, streaks, penalties, extra personal data or task requirements; local/shared scrapbook counts remain separate.
 
-- Expanded original Traditional Chinese fan-inspired dialogue across portrait interactions, journal reflection, mood, recovery, scrapbook and private companionship. The optional current-page mood choice adjusts the local response and daily companionship suggestion, without saving or syncing the choice or changing active focus timing. Official character background informs the original writing; game transcripts, MMD assets and audio are not included in this release.
+- Expanded original Traditional Chinese fan-inspired dialogue across portrait interactions, journal reflection, mood, recovery, scrapbook and private companionship. The optional current-page mood choice adjusts the local response and daily companionship suggestion, without automatic saving or changing active focus timing. Official character background informs the original writing; game transcripts, MMD assets and audio are not included in this release.
 
 - Private companion and live Notion tasks use matched panel dimensions even when either content expands; on narrow devices they stack without content clipping. Mini mode is unchanged.
 
@@ -60,7 +60,7 @@ GitHub Pages → authenticated HTTPS requests → Cloudflare Worker → Notion. 
 - The local scrapbook stores style, opt-out, cumulative days, last date and badge flags. Shared scrapbook is read only after unlock; opting out stops shared reads/writes and clears its in-memory view. Cloud reset is explicit and separate from local reset. Cloud reset does not erase journal data. Shared book concurrency relies on the existing Worker and Notion storage; a true atomic multi-device write guarantee needs backend work.
 - Journal stores dates, numeric task counts and duration, plus random record IDs; never task titles, moods or dialogue. The separate journal sync toggle stops cloud reads/writes and removes remote rows from view, not existing Notion records. Manage retention/deletion in Notion. Local journal continues to record.
 - Notion task IDs and checked state are compared in page memory; initial reads and repeated unchanged refreshes are not completion events.
-- Recovery and the optional current-page mood choice remain page-only; lock/refresh clears both. The companion is not a mental-health diagnostic tool.
+- Recovery and mood choice are page-only by default; lock/refresh clear both. An authenticated user may explicitly save one selected mood, separate from the scrapbook; no automatic logging, no task names, inferred moods, dialogue, or credentials are recorded. Saved entries can be managed in the private Notion database. Optional stress guidance is shown locally; after a deliberate high-stress save the authenticated service may return only a repeated-stress indicator based on distinct recent dates, not the mood history. Guidance is supportive, not diagnostic. The companion is not a mental-health diagnostic tool.
 - Static PWA caches do not contain backend responses or credentials. No claim of direct ChatGPT memory API integration; ChatGPT manages its own conversation history.
 
 ## Regression tests

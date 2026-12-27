@@ -91,7 +91,7 @@ function setup(shared = {}) {
   }
   const context = {
     window, document, localStorage: storage(data.local), sessionStorage: storage(data.session),
-    Date: Clock, URL, URLSearchParams, location: { hash: shared.hash||'', pathname: '/', search: '' },
+    Date: Clock, URL, URLSearchParams, crypto:require('node:crypto').webcrypto, location: { hash: shared.hash||'', pathname: '/', search: '' },
     history: { replaceState(...args) { data.historyReplacement=args[2]; } }, AbortController, Event: function(type) { return event(type); },
     CustomEvent: function(type, options) { return event(type, options.detail); },
     setInterval: (fn, ms) => { const n = ++serial; intervals.set(n, { fn, ms, due: data.now + ms }); return n; },
@@ -103,6 +103,7 @@ function setup(shared = {}) {
       assert.equal(opts.credentials, 'omit'); assert.equal(opts.cache, 'no-store');
       assert.equal(opts.headers.Authorization, 'Bearer ' + KEY);
       if (data.status !== 200) return { status: data.status, ok: false, json: async () => ({ success: false, error: 'test error' }) };
+      if (_url.endsWith('/mood-log')) {if(!opts.method||opts.method==='GET')return {status:200,ok:true,json:async()=>({success:true,available:true})};const x=JSON.parse(opts.body);assert.deepEqual(Object.keys(x).sort(),['mood','recordId']);data.moods ||= [];if(!data.moods.some(m=>m.recordId===x.recordId))data.moods.push(x);return {status:200,ok:true,json:async()=>({success:true,created:true,frequentStress:x.mood==='stress'&&data.frequentStress===true})};}
       if (_url.endsWith('/personal-links')) {
         data.links ||= {notion:'https://app.notion.com/p/mock-shared',dot:'https://chatgpt.com/dots/mock-shared'};
         if(opts.method==='PATCH'){const x=JSON.parse(opts.body);data.links[x.field]=x.url}
@@ -407,7 +408,7 @@ test('Text-only companion: legacy voice setting removed, all interaction paths s
   app.run("say('comfort');say('rest');mode('study');start()");
   await app.advance(25*60000);
   assert.match(app.id('line').textContent,/時間到/);
-  assert.match(app.id('p4dialogue').textContent,/休息|放鬆|什麼都不趕|海風|喘口氣|懶腰|沒有時鐘|待辦/);
+  assert.match(app.id('p4dialogue').textContent,/休息|放鬆|什麼都不趕|海風|喘口氣|懶腰|沒有時鐘|待辦|安靜地坐|肩膀|時間|喝點水/);
   await app.login();
   const task=app.id('liveTasks').querySelectorAll('input')[0];
   task.checked=true; task.onchange(); await app.flush();
@@ -581,8 +582,8 @@ test('Phase 4 privacy notice is nested inside collapsed personal settings', () =
   const source = fs.readFileSync(path.join(__dirname,'../phase4.js'),'utf8');
   const details = source.match(/<details><summary>個人陪伴設定與記憶<\/summary>[\s\S]*?<\/details>/)?.[0];
   assert(details);
-  assert.match(details, /id="p4privacyNotice"[\s\S]*復原模式僅暫存於本頁/);
-  assert.equal((source.match(/復原模式僅暫存於本頁/g)||[]).length, 1);
+  assert.match(details, /id="p4privacyNotice"[\s\S]*復原模式預設僅暫存於本頁/);
+  assert.equal((source.match(/復原模式預設僅暫存於本頁/g)||[]).length, 1);
 });
 
 
@@ -786,3 +787,7 @@ test('Private companion greeting and response vary by local time and on same-tab
  test('Private mood selection adapts locally, and clears on lock and reload', async()=>{let app=setup();await app.login();app.id('p4moodChoice').value='tired';app.id('p4moodChoice').onchange();assert.equal(routineMode(app),'rest');assert.match(app.id('p4dialogue').textContent,/休息|放慢|喘口氣|簡單一點|照顧|留白/);app.id('lockNotion').onclick();assert.equal(app.id('p4moodChoice').value,'');app.id('p4moodChoice').value='stress';app.id('p4moodChoice').onchange();assert.equal(app.reload().id('p4moodChoice').value,'');});
 
  test('Scrapbook time milestones are earned only from retained real day counts',()=>{const app=setup();const key='rafayel-phase4-memory-v1';const original=JSON.stringify({enabled:true,style:'playful',days:12,lastDay:'2026-12-25',badges:0});app.data.local.set(key,original);const open=app.reload();assert.match(open.id('p4milestone').textContent,/第 12 天/);assert.match(open.id('p4affinity').textContent,/12 天/);const stored=JSON.parse(open.data.local.get(key));assert.equal(stored.days,12);assert(!Object.hasOwn(stored,'milestone'));open.id('p4clearMemory').onclick();assert.doesNotMatch(open.id('p4milestone').textContent,/第 12 天/);});
+
+ test('Explicit private mood logging requires verified unlock and a deliberate click',async()=>{let app=setup();app.id('p4moodChoice').value='stress';app.id('p4moodChoice').onchange();assert.equal(app.id('p4moodSave').disabled,true);assert(!app.data.moods);await app.login();app.id('p4moodChoice').value='skip';app.id('p4moodChoice').onchange();assert(!app.data.moods);await app.id('p4moodSave').onclick();assert.equal(app.data.moods.length,1);assert.equal(app.data.moods[0].mood,'skip');assert.equal(app.id('p4moodSave').disabled,true);app.id('p4moodChoice').value='';app.id('p4moodChoice').onchange();assert.equal(app.data.moods.length,1);app.id('lockNotion').onclick();assert.equal(app.id('p4moodChoice').value,'');assert.equal(app.id('p4moodSave').disabled,true);});
+
+ test('Stress support is immediate but repeated-stress wording requires real verified flag',async()=>{let app=setup();await app.login();app.id('p4moodChoice').value='stress';app.id('p4moodChoice').onchange();assert.match(app.id('p4moodAdvice').textContent,/慢慢呼吸/);assert.doesNotMatch(app.id('p4moodAdvice').textContent,/反覆/);app.data.frequentStress=true;await app.id('p4moodSave').onclick();assert.match(app.id('p4moodAdvice').textContent,/反覆記下壓力/);app.id('lockNotion').onclick();assert.equal(app.id('p4moodAdvice').hidden,true);});
