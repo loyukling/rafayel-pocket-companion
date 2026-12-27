@@ -34,7 +34,7 @@ function setup(shared = {}) {
     constructor(tag = 'div', id = '') {
       this.tagName = tag; this.id = id; this.children = []; this.style = {};
       events(this); this.dataset = {}; this.attributes = {};
-      const classes=new Set(); this.classList={add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x)};
+      const classes=new Set(); this.classList={add:x=>classes.add(x),remove:(...xs)=>xs.forEach(x=>classes.delete(x)),contains:x=>classes.has(x)};
       this.textContent = ''; this.value = ''; this.checked = false; this.disabled = false; this.hidden = false;
       if (id) all.set(id, this);
     }
@@ -93,6 +93,8 @@ function setup(shared = {}) {
     CustomEvent: function(type, options) { return event(type, options.detail); },
     setInterval: (fn, ms) => { const n = ++serial; intervals.set(n, { fn, ms, due: data.now + ms }); return n; },
     clearInterval: n => intervals.delete(n),
+    setTimeout: (fn, ms) => { const n=++serial; intervals.set(n,{fn,ms,due:data.now+ms,once:true}); return n; },
+    clearTimeout: n=>intervals.delete(n),
     fetch: async (_url, opts) => {
       data.requests.push({ authorization: opts.headers.Authorization, method: opts.method || 'GET' });
       assert.equal(opts.credentials, 'omit'); assert.equal(opts.cache, 'no-store');
@@ -116,7 +118,7 @@ function setup(shared = {}) {
     data.now += ms;
     // Mimics one callback after browser throttling rather than replaying every tick.
     for (const [n, entry] of [...intervals]) {
-      if (intervals.has(n) && entry.due <= data.now) { entry.due = data.now + entry.ms; entry.fn(); }
+      if (intervals.has(n) && entry.due <= data.now) { if(entry.once) intervals.delete(n); else entry.due = data.now + entry.ms; entry.fn(); }
     }
     await flush();
   };
@@ -368,7 +370,7 @@ test('Text-only companion: legacy voice setting removed, all interaction paths s
   assert.deepEqual(readMemory(app), {enabled:true,style:'playful',days:3,lastDay:'2026-12-24',badges:5});
   for (const name of ['audio','p4speak','p4voice','p4voiceStatus']) assert.equal(app.id(name), undefined);
   assert.doesNotMatch(scripts.join('\n'), /speechSynthesis|SpeechSynthesisUtterance|new\s+Audio\s*\(/);
-  app.id('p6portrait').onclick(); assert.match(app.id('line').textContent,/怎麼|喝水|好心情/);
+  app.id('p6portrait').onclick(); assert.match(app.id('line').textContent,/怎麼|保鏢小姐|海風|浪花|哼|嘿/);
   app.run("say('comfort');say('rest');mode('study');start()");
   await app.advance(25*60000);
   assert.match(app.id('line').textContent,/時間到/);
@@ -402,7 +404,7 @@ test('Phase 6: portrait tap, mood sync and time-of-day visuals', async () => {
   assert.equal(app.document.body.dataset.p6Period,'morning');
   assert.equal(app.id('p6portrait').dataset.mood,'idle');
   app.id('p6portrait').onclick();
-  assert.match(app.id('line').textContent,/怎麼|喝水|好心情/);
+  assert.match(app.id('line').textContent,/怎麼|保鏢小姐|海風|浪花|哼|嘿/);
   assert(app.id('p6portrait').classList.contains('p6-tapped'));
   app.run("mode('study');start()");
   assert.equal(app.id('p6portrait').dataset.mood,'focus');
@@ -416,19 +418,20 @@ test('Phase 6: portrait tap, mood sync and time-of-day visuals', async () => {
   await app.advance(5*3600000);
   assert.equal(app.document.body.dataset.p6Period,'night');
 });
-test('Phase 6: visual preferences persist and reduced motion wins',()=>{
+test('Phase 6: automatic visual motion, no checkboxes, accessibility override and legacy cleanup',()=>{
   let app=setup({reduced:true});
-  assert.equal(app.id('p6motion').checked,true);
+  assert.equal(app.id('p6motion'),undefined);
+  assert.equal(app.id('p6idle'),undefined);
   assert.equal(app.document.body.dataset.p6Motion,'off');
   app.id('p6portrait').onclick(); assert(!app.id('p6portrait').classList.contains('p6-tapped'));
   app.motion.matches=false;app.motion.dispatchEvent({type:'change'});
   assert.equal(app.document.body.dataset.p6Motion,'on');
-  app.id('p6motion').checked=false;app.id('p6motion').onchange();
-  app.id('p6idle').checked=false;app.id('p6idle').onchange();
-  assert.deepEqual(JSON.parse(app.data.local.get(VISUAL)),{motion:false,idle:false});
+  app.data.local.set(VISUAL,JSON.stringify({motion:false,idle:false}));
   app=app.reload();
-  assert.equal(app.id('p6motion').checked,false);
-  assert.equal(app.id('p6idle').checked,false);
+  assert.equal(app.data.local.has(VISUAL),false);
+  assert.equal(app.document.body.dataset.p6Motion,'off');
+  app.motion.matches=false; app.motion.dispatchEvent({type:'change'});
+  assert.equal(app.document.body.dataset.p6Motion,'on');
 });
 test('Phase 6: mini mode preserves countdown, existing session and real lock',async()=>{
   let app=setup(); await app.login();
@@ -450,12 +453,14 @@ test('Phase 6: mini mode preserves countdown, existing session and real lock',as
   app=app.reload();
   assert.equal(app.document.body.dataset.p6Mini,'off');
 });
-test('Phase 6: one idle text per period, no timer interruption or hidden-page greeting',async()=>{
+test('Phase 6: automatic quiet follow-ups with no timer or hidden-page interruption',async()=>{
   const app=setup();app.id('line').textContent='greeting';
   await app.advance(9*60000);assert.equal(app.id('line').textContent,'greeting');
-  await app.advance(60000);assert.match(app.id('line').textContent,/喝點水/);
+  await app.advance(60000);assert.notEqual(app.id('line').textContent,'greeting');
+  assert(app.id('p6portrait').classList.contains('p6-speaking'));
   const first=app.id('line').textContent;
-  await app.advance(30*60000);assert.equal(app.id('line').textContent,first);
+  await app.advance(14*60000);assert.equal(app.id('line').textContent,first);
+  await app.advance(60000);assert.notEqual(app.id('line').textContent,first);
   app.document.dispatchEvent({type:'pointerdown'});
   app.run("mode('study');start()");const focusText=app.id('line').textContent;
   await app.advance(10*60000);assert.equal(app.id('line').textContent,focusText);
@@ -464,10 +469,43 @@ test('Phase 6: one idle text per period, no timer interruption or hidden-page gr
   await app.advance(20*60000);assert.equal(app.id('line').textContent,focusText);
   app.document.hidden=false;app.document.dispatchEvent({type:'visibilitychange'});
   await app.advance(9*60000);assert.equal(app.id('line').textContent,focusText);
-  await app.advance(60000);assert.match(app.id('line').textContent,/海風/);
-  app.id('p6idle').checked=false;app.id('p6idle').onchange();
-  const previous=app.id('line').textContent;
-  await app.advance(20*60000);assert.equal(app.id('line').textContent,previous);
+  await app.advance(60000);assert.notEqual(app.id('line').textContent,focusText);
+});
+test('Phase 6: varied context-aware portrait, comfort, rest, and study responses',()=>{
+  const app=setup();
+  app.id('p6poke').click();const first=app.id('line').textContent;
+  assert(app.id('p6portrait').classList.contains('p6-speaking'));
+  app.id('p6poke').click();const second=app.id('line').textContent;assert.notEqual(second,first);
+  app.id('p6comfort').click();assert.match(app.id('line').textContent,/責任|休息|呼吸|聊聊|浪花/);
+  app.id('p6rest').click();assert.match(app.id('line').textContent,/休息|待辦|肩膀|今晚/);
+  app.run("mode('study');start()");app.id('p6poke').click();assert.match(app.id('line').textContent,/讀書|書本|難題|讀懂/);
+  assert.deepEqual(app.audioAccess,[]);
+});
+test('Phase 6: on-device AI selects an authored line and rejects slow/stale output',async()=>{
+  let classifyDone=false,promptCalls=0,resolveDialogue;
+  const prompts=[];
+  const model={availability:async()=> 'available',create:async()=>({
+    destroy(){},prompt:async (prompt,opts)=>{
+      prompts.push(prompt);
+      if(prompt.startsWith('Choose a supportive')){classifyDone=true;return '"balanced"';}
+      promptCalls++;
+      if(promptCalls===1)return '"2"';
+      return new Promise(resolve=>{resolveDialogue=resolve;});
+    }
+  })};
+  const app=setup({model});await app.flush();assert(classifyDone);
+  app.id('p6poke').click();await app.flush();
+  assert.match(app.id('line').textContent,/浪花在招手/);
+  assert.match(prompts[1],/sea imagery/);
+  assert(!prompts[1].includes(KEY));assert(!prompts[1].includes('secret'));
+  app.id('p6poke').click();await app.flush();
+  const prior=app.id('line').textContent;
+  await app.advance(1200);assert.notEqual(app.id('line').textContent,prior);
+  const fallback=app.id('line').textContent;
+  resolveDialogue('"0"');await app.flush();assert.equal(app.id('line').textContent,fallback);
+  app.id('p6poke').click();await app.flush();
+  app.run("mode('study');start()");const focus=app.id('line').textContent;
+  resolveDialogue('"0"');await app.flush();assert.equal(app.id('line').textContent,focus);
 });
 test('Phase 6: installation is user-triggered, fallback is honest',async()=>{
   const app=setup();
