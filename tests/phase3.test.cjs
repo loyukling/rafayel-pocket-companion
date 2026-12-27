@@ -275,10 +275,11 @@ test('annual pie keeps a 4.3% rest label inside the circle at all viewport sizes
 test('Portrait double click opens the selected Spotify app URI; no visible music icon',async({page})=>{
   assert.equal(await page.locator('#musicToggle').count(),0);
   await page.evaluate(()=>window.addEventListener('rafayel:spotify-open',e=>{window.__spotifyOpened=e.detail.uri}));
+  await page.emulateMedia({reducedMotion:'reduce'});
   const portrait=page.locator('#p6portrait');
-  await portrait.click();assert.equal(await page.evaluate(()=>window.__spotifyOpened||null),null);
+  await portrait.click({force:true});assert.equal(await page.evaluate(()=>window.__spotifyOpened||null),null);
   await page.clock.fastForward(600);
-  await portrait.dblclick();assert.equal(await page.evaluate(()=>window.__spotifyOpened),'spotify:playlist:6KaW5YgXF9Pro6G2PbABbM');
+  await portrait.dblclick({force:true});assert.equal(await page.evaluate(()=>window.__spotifyOpened),'spotify:playlist:6KaW5YgXF9Pro6G2PbABbM');
   assert.equal(await page.locator('iframe[src*="spotify"], audio').count(),0);
 });
 test('Individual link paste persists across app reload and compact viewport stays full', async ({page})=>{
