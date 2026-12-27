@@ -85,8 +85,11 @@
     }
     const totals={days:0,study:0,work:0,rest:0};
     for(const m of months)for(const k of Object.keys(totals))totals[k]+=m[k];
-    const cells=m=>[m.days+' 天',duration(m.study),duration(m.work),duration(m.rest)];
-    return {summary:year+' 年｜每月陪伴紀錄',rows:months.map((m,i)=>[String(i+1)+' 月'+(i+1===currentMonth?'（本月）':''),...(m.recorded?cells(m):['—','—','—','—'])]),review:currentMonth===12?year+' 年度回顧（截至今日）｜陪伴 '+totals.days+' 天 · 讀書 '+duration(totals.study)+' · 工作 '+duration(totals.work)+' · 休息 '+duration(totals.rest):''};
+    const compact=x=>{const min=Math.floor(x/60);return min>=60?Math.floor(min/60)+'時 '+(min%60)+'分':min+' 分';};
+    const cells=m=>[m.days+' 天',compact(m.study),compact(m.work),compact(m.rest)];
+    const rows=months.map((m,i)=>[String(i+1)+' 月',...(m.recorded?cells(m):['—','—','—','—'])]);
+    rows.push(['全年',...(currentMonth===12?cells(totals):['—','—','—','—'])]);
+    return {summary:year+' 年｜每月陪伴紀錄',rows,currentMonth};
   }
   function showYear(){
     const now=new Date(),year=String(now.getFullYear());
@@ -108,12 +111,12 @@
     setText('p3summary',todayText);
     const sig=JSON.stringify(view)+'|'+journalStatus;
     if(sig===lastDiaryPaint)return;lastDiaryPaint=sig;
-    setText('p3yearSummary',view.summary);setText('p3journalStatus',journalStatus);setText('p3review',view.review);
+    setText('p3yearSummary',view.summary);setText('p3journalStatus',journalStatus);
     const root=id('p3journalRows');root.replaceChildren();
-    for(const values of view.rows){
-      const tr=document.createElement('tr');if(values[0].includes('本月'))tr.style.background='rgba(135,165,225,0.19)';
+    for(const [rowIndex,values] of view.rows.entries()){
+      const tr=document.createElement('tr');if(rowIndex+1===view.currentMonth)tr.style.background='rgba(135,165,225,0.19)';if(rowIndex===12){tr.style.fontWeight='bold';tr.style.borderTop='1px solid currentColor';}
       for(const [i,value] of values.entries()){
-        const td=document.createElement(i===0?'th':'td');if(i===0)td.scope='row';td.textContent=value;td.style.padding='0.3em 0.15em';tr.append(td);
+        const td=document.createElement(i===0?'th':'td');if(i===0)td.scope='row';td.textContent=value;td.style.padding='0.1em';td.style.height='2.3em';td.style.verticalAlign='middle';tr.append(td);
       }
       root.append(tr);
     }
@@ -155,7 +158,7 @@
   let active = null, selectedMode = null, elapsed = 0, reminded = false, recovery = false;
 
   const panel = document.createElement('section');
-  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><p id="p3yearSummary"></p><table style="width:100%;table-layout:fixed;text-align:center;font-size:0.9em;overflow-wrap:anywhere"><thead><tr><th scope="col">月份</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table><p id="p3review"></p><p id="p3journalStatus" role="status"></p><p><small>陪伴以小窩開啟的日期計算；— 表示尚無紀錄。</small></p></div><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
+  panel.innerHTML = '<h2>🐟 海洋陪伴日誌</h2><p id="p3mood" role="status"></p><p id="p3dialogue" aria-live="polite"></p><p id="p3summary"></p><button type="button" id="p3talk">聊聊今天</button><button type="button" id="p3rest">我休息好了</button><div id="p3yearDetails"><h3>🌊 年度陪伴日誌</h3><p id="p3yearSummary"></p><table style="width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;font-size:clamp(0.65rem,2.25vw,0.84rem);line-height:1.15;overflow-wrap:anywhere"><thead><tr><th scope="col">月份</th><th scope="col">陪伴</th><th scope="col">讀書</th><th scope="col">工作</th><th scope="col">休息</th></tr></thead><tbody id="p3journalRows"></tbody></table><p id="p3journalStatus" role="status"></p><p><small>陪伴以小窩開啟的日期計算；— 表示尚無紀錄；全年回顧於十二月顯示。</small></p></div><p><small id="p3privacy">日誌只保存日期、計時與任務完成數；Notion 已連線時自動同步。無對話、心情、任務名稱或金鑰。各裝置計時加總可能重疊，任務次數以每日較高觀察數估計。可在 Notion 管理保存的日誌。</small></p>';
   id('clock').closest('section').after(panel);
 
   function setText(name, value) {
