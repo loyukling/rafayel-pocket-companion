@@ -81,7 +81,8 @@ main #line { min-height: 0; margin: 12px 0 6px; line-height: 1.45; overflow-wrap
 #p6bar #p6visualMood { font-size: .9rem; margin: 5px 0 8px; color: #2e486d; }
 #p6bar #p6settingsStatus { font-size: .83rem; margin: 6px 0 0; color: #2e486d; }
 #p6bar #p6installStatus { font-size: .85rem; }
-#p6miniLock[hidden], #p6install[hidden], #p6installStatus[hidden] { display: none !important; }
+/* Private-task locking remains available in the full Notion panel only. */
+#p6miniLock, #p6install[hidden], #p6installStatus[hidden] { display: none !important; }
 body[data-p6-mini="on"] main { max-width: 448px; padding: 12px; }
 body[data-p6-mini="on"] main > h1, body[data-p6-mini="on"] main > small { display: none; }
 body[data-p6-mini="on"] main > section:not([data-p6-panel="pet"]):not([data-p6-panel="focus"]) { display: none; }
