@@ -507,4 +507,15 @@ test('Random activity replies and top lock-first control order',async({page,has,
  const rest=(await page.locator('#p3dialogue').textContent()).split('\n');assert.equal(rest.length,3);assert.equal(rest[1].includes('GitHub'),first[0].includes('GitHub'));assert.doesNotMatch(rest[1],/Working|Resting|Studying/);
  await page.locator('#lockNotion').click();assert.doesNotMatch(await page.locator('#p3dialogue').textContent(),/Ordinary/);
 });
+
+test('Private companion time-specific original lines are stable within a period and vary on reload',async({page})=>{
+ const g=()=>page.locator('#p4greeting').textContent(),d=()=>page.locator('#p4dialogue').textContent();
+ const first=await g(),firstReply=await d();assert.match(first,/早安/);
+ await page.clock.fastForward(60000);assert.equal(await g(),first);assert.equal(await d(),firstReply);
+ await page.reload();assert.notEqual(await g(),first);assert.notEqual(await d(),firstReply);
+ const second=await d();await page.clock.fastForward(2*3600000);
+ assert.match(await g(),/午安/);assert.notEqual(await d(),second);
+ const values=await page.evaluate(()=>Object.entries(sessionStorage).filter(([key])=>key.startsWith('rafayel-p4-')));
+ assert.equal(values.length,2);assert.ok(values.every(([,v])=>/^\d$/.test(v)));
+});
 main().catch(error => { console.error(error); process.exitCode = 1; });

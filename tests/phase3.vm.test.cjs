@@ -263,7 +263,7 @@ test('Phase 4: automatic routine, fixed personality, memory opt-out and clear', 
   assert.equal(app.id('p4style').textContent,'傲嬌碎嘴魚');
   app.run("mode('study')");
   assert.equal(routineMode(app),'study');
-  assert.match(app.id('p4dialogue').textContent,/先挑一小段/);
+  assert.match(app.id('p4dialogue').textContent,/讀|學|知識|書/);
   assert.equal(readMemory(app),null);
   await dotVisit(app);
   assert.deepEqual(Object.keys(readMemory(app)).sort(),['badges','days','enabled','lastDay','style']);
@@ -360,7 +360,7 @@ test('Phase 4: emotional check-ins and recovery are ephemeral and never alter No
   assert.equal(app.id('p4feeling-stressed'),undefined);
   const requests = app.data.requests.length;
   app.id('p4recovery').checked=true; app.id('p4recovery').onchange();
-  assert.match(app.id('p4dialogue').textContent,/不想做也可以休息/);
+  assert.match(app.id('p4dialogue').textContent,/休息|放慢|喘口氣|簡單一點|照顧|留白/);
   assert.match(app.id('p3mood').textContent,/陪妳慢慢來/);
   assert.match(app.id('p3mood').textContent,/陪妳慢慢來/);
   assert.equal(app.data.requests.length,requests);
@@ -407,7 +407,7 @@ test('Text-only companion: legacy voice setting removed, all interaction paths s
   app.run("say('comfort');say('rest');mode('study');start()");
   await app.advance(25*60000);
   assert.match(app.id('line').textContent,/時間到/);
-  assert.match(app.id('p4dialogue').textContent,/什麼都不趕/);
+  assert.match(app.id('p4dialogue').textContent,/休息|放鬆|什麼都不趕|海風|喘口氣|懶腰|沒有時鐘|待辦/);
   await app.login();
   const task=app.id('liveTasks').querySelectorAll('input')[0];
   task.checked=true; task.onchange(); await app.flush();
@@ -768,4 +768,17 @@ test('Random daily and rest reflections select ordinary today activities only, w
  app.id('p3rest').onclick();const empty2=app.id('p3dialogue').textContent.split('\n')[1];assert.doesNotMatch(empty2,/Working|Studying|Resting|Ordinary/);assert.notEqual(empty1.replace('保鏢小姐，',''),empty2);
  app.id('lockNotion').onclick();await app.flush();assert.doesNotMatch(app.id('p3dialogue').textContent,/Ordinary/);
  assert.equal([...app.data.local.values()].some(x=>x.includes('Ordinary GitHub project')||x.includes('Ordinary Ballet class')),false);
+});
+
+test('Private companion greeting and response vary by local time and on same-tab reload, not every poll',async()=>{
+ let app=setup();let greet=app.id('p4greeting').textContent,reply=app.id('p4dialogue').textContent;
+ assert.match(greet,/早安/);
+ await app.advance(60000);assert.equal(app.id('p4greeting').textContent,greet);assert.equal(app.id('p4dialogue').textContent,reply);
+ app=app.reload();assert.notEqual(app.id('p4greeting').textContent,greet);assert.notEqual(app.id('p4dialogue').textContent,reply);
+ greet=app.id('p4greeting').textContent;reply=app.id('p4dialogue').textContent;
+ await app.advance(2*3600000);assert.match(app.id('p4greeting').textContent,/午安/);assert.notEqual(app.id('p4dialogue').textContent,reply);
+ assert.match(app.id('p4dialogue').textContent,/半天|中午|午後|下午|午餐|正午|肩膀|下一步|舒服|休息/);
+ const picks=[...app.data.session.entries()].filter(([k])=>k.startsWith('rafayel-p4-'));
+ assert.equal(picks.length,2);assert.ok(picks.every(([,v])=>/^\d$/.test(v)));
+ assert.equal([...app.data.local.values()].some(v=>v.includes(greet)||v.includes(reply)),false);
 });

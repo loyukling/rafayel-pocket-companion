@@ -100,7 +100,7 @@
     }
   }
 
-  let recovery = false, quote = 0;
+  let recovery = false;
   let focusIntent = '', afterFocus = false, taskState = 'unknown', adaptiveMode = 'balanced';
   const panel = document.createElement('section');
   panel.innerHTML = `<h2>🐚 私人陪伴</h2>
@@ -358,29 +358,136 @@
       finally { try { session?.destroy(); } catch {} if (dialogueBusy === signal) dialogueBusy = null; }
     })();
   });
-  function timeGreeting() {
-    const hour = new Date().getHours();
-    if (hour >= 5 && hour < 12) return '早安，保鏢小姐。先吃點早餐，再慢慢開始今天。';
-    if (hour >= 12 && hour < 18) return '午安，保鏢小姐。忙了半天，記得留點時間給自己。';
-    if (hour >= 18 && hour < 23) return '晚上好。今天辛苦啦，海風也該放慢一點了。';
-    return '夜深了，保鏢小姐。把明天的事留給明天吧。';
+  // Original, fan-inspired local dialogue. No game transcript, external text
+  // generation, task titles, mood history or private chat is stored here.
+  function timeBand() {
+    const hour=new Date().getHours();
+    return hour>=5&&hour<12?'morning':hour>=12&&hour<18?'noon':hour>=18&&hour<23?'evening':'night';
   }
-  const responses = {
-    recovery: ['今天不用當超人啦。想做的話只挑一件小事，不想做也可以休息。','先把自己照顧好，允許今天簡單一點。','休息優先，其他慢慢來。']
+  const greetings={
+    morning:[
+      '早安，保鏢小姐。先吃點早餐，再慢慢開始今天。',
+      '早安，今天第一筆顏色就選妳喜歡的吧。',
+      '早安，小魚已經把海風準備好了。妳先喝點水。',
+      '早安，保鏢小姐，太陽都來打招呼了，妳慢慢醒就好。',
+      '早安。先別跟被窩打架，給自己一點醒來的時間。',
+      '早安，窗外的光很好看。哼，今天也要記得照顧自己。',
+      '早安，今天的畫布還是空白的，想怎麼畫由妳決定。',
+      '早安，保鏢小姐。第一杯水留給自己，待辦可以等等。'
+    ],
+    noon:[
+      '午安，保鏢小姐。忙了半天，記得留點時間給自己。',
+      '午安，畫筆也得洗一洗，妳的腦袋當然也要休息。',
+      '午安。太陽這麼熱情，先找個舒服的地方坐一下。',
+      '午安，保鏢小姐。先補充一點能量，別讓午餐等太久。',
+      '午安，半天過去了，妳不需要把另一半也塞得滿滿的。',
+      '午安。海面在發光，妳也可以有一段什麼都不用做的時間。',
+      '午安，哼，我來提醒妳把肩膀放鬆，不准跟自己過不去。',
+      '午安，先讓忙碌的顏色沉一沉，再畫下午的那一筆。'
+    ],
+    evening:[
+      '晚上好。今天辛苦啦，海風也該放慢一點了。',
+      '晚上好，保鏢小姐。今天的畫筆可以先放下來。',
+      '晚上好。晚霞要退場了，妳也不用急著完成所有事情。',
+      '晚上好，哼，今天留一點時間給自己才算有品味。',
+      '晚上好，海邊的燈慢慢亮起來了，今晚也給自己一點溫柔。',
+      '晚上好。先把疲憊擱在門口，回來就慢慢喘口氣吧。',
+      '晚上好，保鏢小姐。今晚的顏色想選安靜一點的嗎？',
+      '晚上好，一天已經走了很長一段路，現在可以慢下來。'
+    ],
+    night:[
+      '夜深了，保鏢小姐。把明天的事留給明天吧。',
+      '夜深了，畫布先蓋起來吧，明天還能再添顏色。',
+      '夜深了。窗外很安靜，妳也可以讓腦袋休息一下。',
+      '夜深了，哼，月亮都快打瞌睡了，妳不必跟它比誰撐得久。',
+      '夜深了，保鏢小姐。眼睛累了就閉一下，沒有任務非得今晚完成。',
+      '夜深了。把沒處理的事暫時擱在海岸，明早再慢慢撿回來。',
+      '夜深了，今天畫到這裡就很好，剩下的留白也很美。',
+      '夜深了，妳今天已經很努力，先讓自己安穩睡一覺。'
+    ]
   };
+  const linesByMode={
+    balanced:[
+      '哼，領一朵給自己的小浪花吧，不用證明什麼。',
+      '畫一幅畫也得留白，妳的一天當然也可以。',
+      '先挑一件喜歡的事就好，其他慢慢來。',
+      '今天的顏色不一定要很耀眼，舒服最重要。',
+      '保鏢小姐，沒有人規定每一天都要滿分。',
+      '把自己的節奏調得舒服一點，這才是好看的構圖。',
+      '哼，這麼認真做什麼，記得也對自己好一點。',
+      '有小小的進展就很棒，哪怕停一下也沒關係。'
+    ],
+    study:[
+      '讀書先挑一小段吧，弄懂了比翻過很多頁重要。',
+      '像調顏料一樣，把難的知識拆成一點點來學。',
+      '讀得累了就停一下，知識不是靠硬撐塞進腦袋的。',
+      '挑一個真正想弄懂的重點，不需要一次全都學會。',
+      '保鏢小姐，學會一小件新東西就值得肯定。',
+      '書頁不會長腿跑掉，讀累了也可以喘口氣。',
+      '哼，讀書可不是和時鐘比耐力。理解才算數。',
+      '今天能讀多少就讀多少，記得保留一點時間休息。'
+    ],
+    work:[
+      '先把眼前的一件事完成，其他的可以慢慢來。',
+      '保鏢小姐，工作再忙，也要給自己留一點空白。',
+      '一筆一筆地做，完整的畫自然會慢慢出現。',
+      '哼，不用同時照顧所有事情，先處理最清楚的一件。',
+      '覺得卡住就停一下，換個角度也許更容易。',
+      '先整理最要緊的事，不需要把今天變成馬拉松。',
+      '完成一小件就算進展，別忘了看看自己已經走多遠。',
+      '事情再多也要留點力氣，妳不是不用休息的機器。'
+    ],
+    rest:[
+      '今天也可以什麼都不趕，泡杯茶慢慢放鬆。',
+      '休息不需要報告成果，舒服一點就好。',
+      '哼，給眼睛放一個小假吧，海風會等妳。',
+      '先把肩膀放鬆，今天的待辦可以暫時往旁邊放。',
+      '想安靜地坐著就坐著，沒有什麼非做不可。',
+      '喝點水、伸個懶腰，剩下的事等舒服再說。',
+      '留一段沒有時鐘催促的時間給自己。',
+      '放鬆一下吧，沒有必要把休息也變成任務。'
+    ],
+    recovery:[
+      '今天不用當超人啦，不想做也可以休息。',
+      '先把自己照顧好，妳可以把步調放慢。',
+      '今天簡單一點也沒有關係，先讓自己喘口氣。',
+      '要是還覺得累，就不急著決定下一步，先休息。',
+      '不要逼自己立刻振作，讓今天有一點留白。',
+      '保鏢小姐，現在只需要照顧好自己就夠了。',
+      '哼，休息不是偷懶。妳值得被好好照顧。',
+      '先找個舒服的位置坐下，其他的都可以稍後再想。'
+    ]
+  };
+  const timeTails={
+    morning:['先讓今天慢慢醒來。','早上的時間不必趕著用完。','給早晨留一點輕鬆的顏色。','今天才剛開始呢。','先把早餐和水照顧好。','早晨可以從小小的一步開始。','先享受一下窗邊的光。','想開始時再開始。'],
+    noon:['先讓中午過得舒服一點。','忙了半天，也該喘口氣了。','給午餐留出時間喔。','下午不用急著塞滿。','讓肩膀先放鬆一下。','正午的海風也會停一停。','稍後再決定下一步。','休息一會兒也算很好的安排。'],
+    evening:['今晚給自己留點時間。','把今天慢慢收好吧。','晚上的顏色可以柔和一點。','晚霞不會催促妳。','今天剩下的時間可以舒服一點。','回到小窩就先喘口氣。','今晚也值得一段安靜的時間。','剩下的事可以明天再想。'],
+    night:['深夜了，不必跟自己較勁。','先讓螢幕和眼睛都休息。','今晚可以先收起待辦。','明天還有新的顏色。','有點累就準備睡吧。','月光不需要妳加班。','夜晚可以留給自己。','把明早的事交給明早。']
+  };
+  const dialoguePicks={};
+  // Only the previous random *number* is held in sessionStorage to avoid an
+  // immediate repeat when the same tab reloads. It contains no time, mood,
+  // task, preference, dialogue text, or credential.
+  function pickFor(slot,key,pool){
+    const cached=dialoguePicks[slot];
+    if(cached&&cached.key===key)return cached.index;
+    let last=cached?.index;
+    const storageKey='rafayel-p4-'+slot+'-pick-v1';
+    if(last===undefined)try{const value=sessionStorage.getItem(storageKey);if(value!==null&&/^\d+$/.test(value))last=Number(value);}catch{}
+    const options=pool.map((_,i)=>i).filter(i=>i!==last);
+    const index=(options.length?options:pool.map((_,i)=>i))[Math.floor(Math.random()*(options.length||pool.length))];
+    dialoguePicks[slot]={key,index};
+    try{sessionStorage.setItem(storageKey,String(index));}catch{}
+    return index;
+  }
+  function timeGreeting() {
+    const period=timeBand(),pool=greetings[period];
+    return pool[pickFor('greeting',period,pool)];
+  }
   function respond() {
-    const variant = memory.style === 'gentle' ? 1 : memory.style === 'concise' ? 2 : 0;
-    if (recovery) return responses.recovery[variant];
-    if (adaptiveMode === 'balanced' && memory.style === 'playful' && memory.days >= 7 && quote % 3 === 2) return '送妳一片想像中的藍色海浪。今天也記得為自己留一點空間。';
-    if (adaptiveMode === 'balanced' && memory.style === 'playful' && memory.days >= 3 && quote % 3 === 1) return '這是我們的海洋小日記。平凡的一天，照樣值得紀念。';
-    if (adaptiveMode === 'balanced' && memory.days >= 1 && quote % 3 === 0 && memory.style === 'playful') return '哼，來領一朵小浪花吧。今天不用證明什麼，照妳自己的步調就好。';
-    const routine = {
-      balanced: ['先選一件想做的事，再安排一點自己的時間。','慢慢來，工作和生活都值得被照顧。','依自己的步調就好。'],
-      study: ['今天想讀書？先挑一小段，讀得懂比讀得多重要。','挑一個小主題慢慢學，記得安排休息。','先讀一小段，再休息。'],
-      work: ['先挑一件最重要的事吧，剩下的慢慢來。','專心處理眼前一件事，就已經很棒了。','先做一件小事。'],
-      rest: ['今天也可以什麼都不趕。泡杯茶、聽聽海風吧。','留一段沒有任務的時間，好好休息。','給自己一點休息時間。']
-    };
-    return routine[adaptiveMode][variant];
+    const period=timeBand(),mode=recovery?'recovery':Object.hasOwn(linesByMode,adaptiveMode)?adaptiveMode:'balanced';
+    const pool=linesByMode[mode],index=pickFor('response',period+'|'+mode,pool);
+    return pool[index]+timeTails[period][index];
   }
   let previousGreeting = '';
   function render() {
