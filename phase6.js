@@ -59,7 +59,7 @@
   reduced?.addEventListener?.('change',settings);
   portrait.onclick=()=>{
     activity();
-    // Reuse the existing Traditional Chinese dialogue and optional voice controls.
+    // Reuse the existing Traditional Chinese text dialogue.
     if (document.body.dataset.p6Motion==='on') {
       portrait.classList.remove('p6-tapped');
       // Read layout to restart the short animation on another tap.
