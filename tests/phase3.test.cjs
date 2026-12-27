@@ -296,6 +296,7 @@ test('Individual link paste persists across app reload and compact viewport stay
   await page.locator('#notionUrl').fill(notion);
   await page.reload();
   assert.equal(await page.locator('#notionUrl').inputValue(),notion);
+  await page.locator('#linkSettings').evaluate(el=>el.open=true);
   await page.locator('#dotUrl').fill(dot);
   await page.reload();
   assert.equal(await page.locator('#notionUrl').inputValue(),notion);
@@ -350,7 +351,7 @@ test('PREVIEW: locked and unlocked calendar with synthetic cards',async({page,ha
     const status=document.getElementById('p3todayAgendaStatus');status.textContent+='（僅示範資料，非正式行程）';
   });
   await page.locator('.p3notionIcon').first().waitFor({state:'visible'});
-  await page.locator('.p3notionIcon').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode().catch(()=>{})))});
+  await page.locator('.p3notionIcon').evaluateAll(async imgs=>{for(const i of imgs)i.loading='eager';await Promise.all(imgs.map(i=>i.decode().catch(()=>{})))});
   await page.locator('#p3yearDetails').screenshot({path:path.join(out,'02-unlocked-calendar.png'),animations:'disabled'});
   await page.locator('#liveTasks').locator('..').screenshot({path:path.join(out,'03-unlocked-tasks.png'),animations:'disabled'});
   await page.setViewportSize({width:390,height:844});
