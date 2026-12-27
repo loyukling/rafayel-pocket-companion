@@ -522,7 +522,7 @@ test('Private companion time-specific original lines are stable within a period 
 test('Private mood save and repeated-stress support are explicit and locked',async({page,has,login})=>{
  await page.locator('summary').filter({hasText:'個人陪伴設定與記憶'}).click();
  await page.locator('#p4moodChoice').selectOption('stress');
- await has('#p4moodAdvice','慢慢呼吸');
+ assert.equal(await page.locator('#p4moodAdvice').isVisible(),false);
  assert.equal(await page.locator('#p4moodSave').isEnabled(),false);
  await login();await has('#p4moodSaveStatus','已連線');
  await page.locator('#p4moodSave').click();
