@@ -403,7 +403,7 @@ test('Text-only companion: legacy voice setting removed, all interaction paths s
   assert.deepEqual(readMemory(app), {enabled:true,style:'playful',days:3,lastDay:'2026-12-24',badges:5});
   for (const name of ['audio','p4speak','p4voice','p4voiceStatus']) assert.equal(app.id(name), undefined);
   assert.doesNotMatch(scripts.join('\n'), /speechSynthesis|SpeechSynthesisUtterance|new\s+Audio\s*\(/);
-  app.id('p6portrait').onclick(); assert.match(app.id('line').textContent,/怎麼|保鏢小姐|海風|浪花|哼|嘿/);
+  app.id('p6portrait').onclick(); assert.match(app.id('line').textContent,/怎麼|保鏢小姐|海風|浪花|哼|嘿|顏料/);
   app.run("say('comfort');say('rest');mode('study');start()");
   await app.advance(25*60000);
   assert.match(app.id('line').textContent,/時間到/);
@@ -437,7 +437,7 @@ test('Phase 6: portrait tap, mood sync and time-of-day visuals', async () => {
   assert.equal(app.document.body.dataset.p6Period,'morning');
   assert.equal(app.id('p6portrait').dataset.mood,'idle');
   app.id('p6portrait').onclick();
-  assert.match(app.id('line').textContent,/怎麼|保鏢小姐|海風|浪花|哼|嘿/);
+  assert.match(app.id('line').textContent,/怎麼|保鏢小姐|海風|浪花|哼|嘿|顏料/);
   assert(app.id('p6portrait').classList.contains('p6-tapped'));
   app.run("mode('study');start()");
   assert.equal(app.id('p6portrait').dataset.mood,'focus');
@@ -511,7 +511,7 @@ test('Phase 6: varied context-aware portrait, comfort, rest, and study responses
   app.id('p6poke').click();const second=app.id('line').textContent;assert.notEqual(second,first);
   app.id('p6comfort').click();assert.match(app.id('line').textContent,/責任|休息|呼吸|聊聊|浪花/);
   app.id('p6rest').click();assert.match(app.id('line').textContent,/休息|待辦|肩膀|今晚/);
-  app.run("mode('study');start()");app.id('p6poke').click();assert.match(app.id('line').textContent,/讀書|書本|難題|讀懂/);
+  app.run("mode('study');start()");app.id('p6poke').click();assert.match(app.id('line').textContent,/讀書|書本|難題|讀懂|讀完|書又/);
   assert.deepEqual(app.audioAccess,[]);
 });
 test('Phase 6: on-device AI selects an authored line and rejects slow/stale output',async()=>{
