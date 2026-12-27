@@ -32,7 +32,7 @@ No new paid APIs or embedded audio. Version 2.0 is reserved for future major cap
 
 | Feature | Behaviour |
 |---|---|
-| Notion tasks | Authenticated GET/PATCH/POST via Cloudflare Worker; seven weekday callouts and other weekly goals are presented as Notion-inspired cards, with weekly goals in their own full-width card, Monday–Wednesday on the left, Thursday–Sunday on the right, and a readable single-column layout on narrow screens. The add-task control sits above the cards and synchronization status and progress below them. New task creation is explicit, authenticated and selects the actual weekday callout; existing identical same-day titles are reused. Live tasks refresh every 15 seconds while visible; lock clears private task display, form and tab key. |
+| Notion tasks | Authenticated GET/PATCH/POST via Cloudflare Worker; seven weekday callouts and other weekly goals are presented as Notion-inspired cards, with weekly goals in their own full-width card, Monday–Wednesday on the left, Thursday–Sunday on the right, and a readable single-column layout on narrow screens. The add-task control sits above the cards and synchronization status and progress below them. All task labels use bold text, with a strikethrough when checked. New task creation writes a native bold Notion checkbox directly into the selected weekday callout, only after authentication; existing identical same-day titles are reused. Live tasks refresh every 15 seconds while visible; lock clears private task display, form and tab key. |
 | Focus | 25-minute work/study, 5-minute rest; pause/resume and separate **daily** completion counts reset at local midnight. An active countdown continues across midnight but does not survive a full reload. |
 | Journal | Local daily numeric records, optional Notion sync via `/journal`, month navigation and annual time distribution. The same annual pie chart includes actual elapsed work, study and rest time from both locked and unlocked sessions, including prior records; calendar cards are not a separate time source. Concurrent device timing may overlap. |
 | Scrapbook | Local legacy book remains separate; after verified unlock, opt-in `/memory` reads the authoritative shared book, writes visit/badge updates with server epoch. Server uses Singapore date. Local history is not silently merged or uploaded. |
@@ -42,6 +42,13 @@ No new paid APIs or embedded audio. Version 2.0 is reserved for future major cap
 | Mini and PWA | Compact portrait/focus view, system reduced-motion preference, static-only cache and install instructions. |
 
 GitHub Pages → authenticated HTTPS requests → Cloudflare Worker → Notion. The frontend includes no Notion integration token. Never put credentials or personal Notion page IDs in the public repository.
+
+## Security and privacy boundary
+
+- This is a personal companion for its owner. Private Notion and Dot links are not published in the public repository; architecture diagrams are kept out of the public README.
+- The Worker authenticates private requests before contacting Notion, checks the configured browser origin, uses managed request rate limiting, bounds task-write request size, and returns no-store responses. Invalid or over-limit requests cannot reach the private integration. Managed rate limits are approximate and defense in depth; they do not replace a strong unique Companion Key.
+- Notion operations use designated pages and databases, not arbitrary caller-selected workspace IDs. Underlying Notion sharing and integration permissions remain a separate owner-controlled access boundary; keep the workspace private and grant integration access only to the pages necessary for the companion.
+- Lock removes private task/calendar content and session authentication from the view. A private link is not an account credential. No authentication bypass, public endpoint that exposes private data or embedded private access token.
 
 ## Privacy and limitations
 

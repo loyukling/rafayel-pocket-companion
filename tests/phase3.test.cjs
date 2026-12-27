@@ -479,6 +479,8 @@ test('Notion weekday cards match desktop columns and stack on narrow screens',as
  assert.match(await columns.nth(1).textContent(),/星期四/);
  assert.match(await columns.nth(1).textContent(),/星期日/);
  assert.equal(await page.locator('#liveTasks .weeklyTaskGroup').count(),8);
+ const styles=await page.locator('#liveTasks label span').evaluateAll(nodes=>nodes.map(e=>({weight:getComputedStyle(e).fontWeight,line:getComputedStyle(e).textDecorationLine})));
+ assert.equal(styles.length,3);assert.ok(styles.every(s=>Number(s.weight)>=700));assert.equal(styles[0].line,'line-through');
  let a=await columns.nth(0).boundingBox(),b=await columns.nth(1).boundingBox();
  const goal=await page.locator('#liveTasks > .weeklyGoal').boundingBox();
  assert.ok(goal.y+goal.height<=a.y+2 && goal.width>=a.width+b.width && Math.abs(a.y-b.y)<2 && b.x>a.x+a.width-2 && Math.abs(a.width-b.width)<3);
