@@ -203,15 +203,20 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
 });
 test('Phase 6 browser mini mode, interactive portrait, accessible preferences and lock', async ({ page, has, login }) => {
   await login();
-  await page.locator('#p6portrait').click();
-  assert.notEqual(await page.locator('#line').innerText(),'早安，保鏢小姐。今天的任務都幫妳準備好了!');
+  const prior = await page.locator('#line').textContent();
+  const portrait = await page.locator('#p6portrait').boundingBox();
+  assert(portrait);
+  // Click the center of the animated portrait like a user; its 8px motion is continuous.
+  await page.mouse.click(portrait.x+portrait.width/2, portrait.y+portrait.height/2);
+  await page.waitForFunction(text => document.querySelector('#line').textContent !== text, prior);
   await page.locator('#p6mini').click();
   assert.equal(await page.locator('#p6mini').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#liveTasks').isVisible(),false);
   assert.equal(await page.locator('#clock').isVisible(),true);
-  await page.locator('#p6miniLock').click();
-  assert.equal(await page.evaluate(k=>sessionStorage.getItem(k),key),null);
+  assert.equal(await page.locator('#p6miniLock').isVisible(),false);
   await page.locator('#p6mini').click();
+  await page.locator('#lockNotion').click();
+  assert.equal(await page.evaluate(k=>sessionStorage.getItem(k),key),null);
   assert.equal(await page.locator('#unlock').isVisible(),true);
   assert.equal(await page.locator('#p6motion').count(),0);
   assert.equal(await page.locator('#p6idle').count(),0);
