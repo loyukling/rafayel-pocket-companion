@@ -104,7 +104,7 @@
   }
   const calendarTime=minutes=>Math.floor(minutes/60)+' 時 '+(minutes%60)+' 分';
   function annualPie(totals){
-    const series=[['工作',totals.work,'#203460'],['讀書',totals.study,'#8aaee2'],['休息',totals.rest,'#a5d8f2']];
+    const series=[['工作',totals.work,'#3f589f'],['讀書',totals.study,'#8aaee2'],['休息',totals.rest,'#a5d8f2']];
     const sum=series.reduce((a,x)=>a+x[1],0);
     let start=0;
     return series.map(([label,seconds,color])=>{const percent=sum?100*seconds/sum:0;const item={label,seconds,color,percent,start,end:start+percent};start+=percent;return item;});
@@ -138,9 +138,10 @@
       const slices=annualPie(view.annual),sum=slices.reduce((total,x)=>total+x.seconds,0);
       if(sum>0){
         pie.style.background='conic-gradient('+slices.filter(x=>x.seconds>0).map(x=>x.color+' '+x.start+'% '+x.end+'%').join(',')+')';
-        for(const x of slices.filter(x=>x.percent>=14)){
+        for(const x of slices.filter(x=>x.seconds>0)){
           const angle=(x.start+x.percent/2)*Math.PI*2/100,tag=document.createElement('span');
-          tag.className='p3pieLabel';tag.style.left=(50+28*Math.sin(angle))+'%';tag.style.top=(50-28*Math.cos(angle))+'%';tag.style.color=x.label==='工作'?'#e0f5ff':'#0d1438';tag.textContent=x.label+' '+Math.round(x.percent)+'%';pie.append(tag);
+          const small=x.percent<14,tiny=x.percent<5,radius=tiny?57:small?36:28;
+          tag.className='p3pieLabel'+(small?' p3pieSmall':'')+(tiny?' p3pieOutside':'');tag.style.left=(50+radius*Math.sin(angle))+'%';tag.style.top=(50-radius*Math.cos(angle))+'%';tag.style.color=tiny?'#0d1438':x.label==='工作'?'#e0f5ff':'#0d1438';if(small){const label=document.createElement('span');label.textContent=x.label;const percent=document.createElement('span');percent.textContent=(x.percent<1?x.percent.toFixed(1):x.percent.toFixed(1).replace(/\\.0$/,''))+'%';tag.append(label,percent);}else tag.textContent=x.label+' '+Math.round(x.percent)+'%';pie.append(tag);
         }
         pie.setAttribute('aria-label',slices.map(x=>x.label+' '+x.percent.toFixed(1)+'%').join('，'));
       } else {
