@@ -104,7 +104,7 @@
   }
   const calendarTime=minutes=>Math.floor(minutes/60)+' 時 '+(minutes%60)+' 分';
   function annualPie(totals){
-    const series=[['工作',totals.work,'#466b9e'],['讀書',totals.study,'#8aaee2'],['休息',totals.rest,'#a5d8f2']];
+    const series=[['工作',totals.work,'#203460'],['讀書',totals.study,'#8aaee2'],['休息',totals.rest,'#a5d8f2']];
     const sum=series.reduce((a,x)=>a+x[1],0);
     let start=0;
     return series.map(([label,seconds,color])=>{const percent=sum?100*seconds/sum:0;const item={label,seconds,color,percent,start,end:start+percent};start+=percent;return item;});
