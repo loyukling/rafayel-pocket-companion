@@ -311,8 +311,9 @@ test('Individual link paste persists across app reload and compact viewport stay
 });
 test('Shared links and today calendar require the same key; lock removes private schedule',async({page,has,login})=>{
   assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);
-  await login();await has('#p3todayAgendaRows','MOCK_PRIVATE_AGENDA');
-  assert.equal(await page.locator('#p3todayAgenda').isVisible(),true);
+  await login();await has('#p3calendar','MOCK_PRIVATE_AGENDA');
+  assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);
+  assert.equal(await page.locator('#p3calendar .p3calEntries').count(),0);
   assert.equal(await page.locator('#notionUrl').inputValue(),'https://app.notion.com/p/mock-shared');
   assert.equal(await page.locator('#dotUrl').inputValue(),'https://chatgpt.com/dots/mock-shared');
   assert.equal(await page.locator('#linkSettings').evaluate(e=>e.open),false);
@@ -334,7 +335,7 @@ test('PREVIEW: locked and unlocked calendar with synthetic cards',async({page,ha
   await page.locator('#focus-work').click();await start.click();await page.clock.fastForward(25*60*1000+300);
   await page.locator('#focus-rest').click();await start.click();await page.clock.fastForward(5*60*1000+300);
   await page.locator('#p3yearDetails').screenshot({path:path.join(out,'01-locked.png'),animations:'disabled'});
-  await login();await has('#p3todayAgendaRows','MOCK_PRIVATE_AGENDA');
+  await login();await has('#p3calendar','MOCK_PRIVATE_AGENDA');
   await page.evaluate(()=>{
     const month='2026-12',card=(day,name,tag,icon)=>({name,first:month+'-'+String(day).padStart(2,'0'),last:month+'-'+String(day).padStart(2,'0'),start:month+'-'+String(day).padStart(2,'0'),end:null,tags:[tag],icon:icon?{kind:'image',value:'https://preview.invalid/'+icon+'.png'}:{kind:'emoji',value:'🩵'}});
     window.dispatchEvent(new CustomEvent('rafayel:calendar-month',{detail:{month,entries:[
@@ -354,8 +355,18 @@ test('PREVIEW: locked and unlocked calendar with synthetic cards',async({page,ha
   await page.locator('.p3notionIcon').evaluateAll(async imgs=>{for(const i of imgs)i.loading='eager';await Promise.all(imgs.map(i=>i.decode().catch(()=>{})))});
   await page.locator('#p3yearDetails').screenshot({path:path.join(out,'02-unlocked-calendar.png'),animations:'disabled'});
   await page.locator('#liveTasks').locator('..').screenshot({path:path.join(out,'03-unlocked-tasks.png'),animations:'disabled'});
-  await page.setViewportSize({width:390,height:844});
-  await page.locator('#p3yearDetails').screenshot({path:path.join(out,'04-phone-calendar.png'),animations:'disabled'});
+  for(const [width,height,filename] of [[375,812,'04-iphone12mini-calendar.png'],[1032,1376,'05-ipad13-portrait.png'],[1376,1032,'06-ipad13-landscape.png'],[1440,900,'07-desktop-calendar.png']]){
+    await page.setViewportSize({width,height});
+    assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
+    assert.equal(await page.locator('.p3notionChip').count(),9);
+    assert.equal(await page.locator('#p3calendar .p3calEntries').count(),0);
+    assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);
+    assert.equal(await page.locator('#p3dayDetail').isVisible(),false);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    assert(await page.locator('.p3notionText').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1)));
+    assert(await page.locator('.p3notionIcon').evaluateAll(els=>els.every(e=>e.complete&&e.naturalWidth>0)));
+    await page.locator('#p3yearDetails').screenshot({path:path.join(out,filename),animations:'disabled'});
+  }
   await page.locator('#lockNotion').click();
   assert.equal(await page.locator('.p3notionChip').count(),0);
   assert.equal(await page.locator('#p3todayAgenda').isVisible(),false);

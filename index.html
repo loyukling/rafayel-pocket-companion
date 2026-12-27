@@ -199,14 +199,14 @@ body:not([data-p6-mini="on"]) main>h1{padding-inline-end:20px}
 body #p3todayAgenda[hidden]{display:none!important}#p3todayAgenda{margin:10px 0 16px;text-align:left}#p3todayAgenda h4{margin:8px 0 4px}#p3todayAgenda ul{padding-left:1.4rem;margin:4px 0}#p3todayAgenda li{margin:5px 0;overflow-wrap:anywhere}#p3todayAgendaStatus{font-size:.9rem} #p3yearDetails[data-private-calendar="on"] .p3calendarFrame{height:auto;overflow:visible}
 #p3yearDetails[data-private-calendar="on"] #p3calendar{height:auto;grid-template-rows:1.7rem repeat(6,minmax(5.8rem,auto))}
 #p3yearDetails[data-private-calendar="on"] .p3calCell{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:22px 5px 6px;min-height:5.8rem}
-#p3yearDetails[data-private-calendar="on"] .p3calEntries{position:static;inset:auto;display:flex!important;gap:2px;margin:0 0 2px}
+#p3yearDetails[data-private-calendar="on"] .p3calEntries,#p3yearDetails[data-private-calendar="on"] #p3dayDetail,#p3yearDetails[data-private-calendar="on"] #p3todayAgenda{display:none!important}
 #p3yearDetails[data-private-calendar="on"] .p3calNoData{position:static;inset:auto;display:none!important}
 #p3yearDetails[data-private-calendar="on"] .p3calCompact{display:none!important}
 .p3notionCards{display:flex;flex-direction:column;gap:3px;min-width:0;width:100%;text-align:left}
 #p3yearDetails .p3notionChip{display:flex;align-items:center;gap:4px;padding:3px 4px;border-radius:4px;background:rgba(220,228,248,.72);color:#14294d;min-width:0;overflow:hidden;text-align:left;font-size:.75rem;line-height:1.25}
 .p3notionIcon{width:19px!important;height:19px!important;object-fit:cover;border-radius:3px;flex:none;display:block}
 .p3notionEmoji{flex:none;font-size:1rem}
-.p3notionText{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-align:left}
+.p3notionText{display:block;white-space:normal;overflow-wrap:anywhere;min-width:0;text-align:left}
 #p3todayAgendaRows{list-style:none;padding:0}
 #p3todayAgendaRows .p3notionDetailCard{display:flex;align-items:center;gap:8px;margin:5px 0;padding:7px 10px;background:rgba(223,232,248,.48);border-radius:7px}
 #p3todayAgendaRows .p3notionDetailCard .p3notionIcon{width:38px!important;height:32px!important}
@@ -214,7 +214,7 @@ body #p3todayAgenda[hidden]{display:none!important}#p3todayAgenda{margin:10px 0 
 @media(max-width:600px){
 #p3yearDetails[data-private-calendar="on"] .p3calCell{padding:19px 2px 4px;min-height:4.6rem}
 #p3yearDetails[data-private-calendar="on"] #p3calendar{grid-template-rows:1.7rem repeat(6,minmax(4.6rem,auto))}
-#p3yearDetails .p3notionChip{padding:2px;gap:1px;font-size:.54rem}
+#p3yearDetails .p3notionChip{padding:2px;gap:2px;font-size:.62rem;flex-direction:column;align-items:flex-start}
 .p3notionIcon{width:12px!important;height:12px!important}
 #p3yearDetails[data-private-calendar="on"] .p3calCell .p3calEntry{font-size:.52rem;gap:0;flex-wrap:wrap}
 }
@@ -388,3 +388,4 @@ function render(d){el('notionProgress').value=Number(d.progress)||0;el('notionSt
 async function sync(update){if(!key||busy)return;busy=true;controls();const g=generation;controller=new AbortController();const requestController=controller,timeout=setTimeout(()=>requestController.abort(),12000);el('notionState').textContent=update?'正在更新 Notion…':'同步中…';try{const headers={Authorization:'Bearer '+key};const options={headers,cache:'no-store',credentials:'omit',signal:controller.signal};if(update){options.method='PATCH';headers['Content-Type']='application/json';options.body=JSON.stringify(update)}const res=await fetch(endpoint,options);if(g!==generation||requestController.signal.aborted)throw Error('cancelled');if(res.status===401||res.status===403){forget('驗證失敗：請重新輸入 Companion Key。');return}const d=await res.json();if(!res.ok||!d.success||!Array.isArray(d.tasks))throw Error('HTTP '+res.status+' '+(d.error||'資料格式不符'));if(g!==generation||requestController.signal.aborted)throw Error('cancelled');if(update&&!d.tasks.some(t=>t.id===update.id&&t.checked===update.checked))throw Error('無法確認任務狀態');try{sessionStorage.setItem(storageKey,key);storageOK=sessionStorage.getItem(storageKey)===key}catch{storageOK=false}verified=true;render(d);syncPrivate();window.dispatchEvent(new CustomEvent('rafayel:tasks',{detail:{tasks:d.tasks}}));el('notionState').textContent+=storageOK?' · 本分頁已記住金鑰':' · 瀏覽器禁止暫存金鑰，重新整理後需再次解鎖';if(update){const msg=update.checked?'不愧是我的保鏢小姐，今天又完成了一個任務！':'沒關係，保鏢小姐，我們慢慢來。';el('line').textContent=msg;}}catch(e){if(g===generation){if(!update){el('liveTasks').replaceChildren();el('notionProgress').value=0}el('notionState').textContent='同步失敗：'+(requestController.signal.aborted?'連線逾時':'未能確認資料')+'。請重新整理確認 Notion 狀態。';clearPrivate();window.dispatchEvent(new Event('rafayel:sync-failed'))}}finally{clearTimeout(timeout);if(g===generation){busy=false;controller=null;controls()}}}
 el('unlock').onsubmit=e=>{e.preventDefault();if(busy)return;key=el('companionKey').value.trim();if(!key)return;verified=false;el('companionKey').value='';generation++;clearPrivate();el('liveTasks').replaceChildren();sync()};el('refreshNotion').onclick=()=>{privateLast=0;sync()};el('lockNotion').onclick=()=>forget('已鎖定陪伴。請輸入 Companion Key 重新連線。');document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});window.addEventListener('focus',()=>sync());window.addEventListener('pageshow',e=>{if(e.persisted){let saved='';try{saved=sessionStorage.getItem(storageKey)||''}catch{saved=key}if(saved!==key){forget('已鎖定陪伴。請輸入 Companion Key 重新連線。');if(saved){key=saved;try{sessionStorage.setItem(storageKey,key)}catch{}controls()}}sync()}});setInterval(()=>{if(!document.hidden)sync()},15000);clearPrivate();controls();if(key){el('notionState').textContent='正在恢復陪伴連線…';sync()}else if(!storageOK){el('notionState').textContent='瀏覽器禁止暫存金鑰，請檢查瀏覽器設定。'}})();
 </script><script src="./phase6.js?v=103"></script><!-- Mini companion is intentionally user controlled; viewport resizing never activates it. --></html>
+

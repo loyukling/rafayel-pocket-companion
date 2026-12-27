@@ -651,8 +651,11 @@ test('Private calendar and shared links load only after the same key; lock purge
   assert.equal(app.id('p3todayAgenda').hidden,true);
   assert.equal(app.data.requests.filter(r=>r.url.includes('/calendar-month')).length,0);
   await app.login();await app.flush();
-  assert.equal(app.id('p3todayAgenda').hidden,false);
-  assert.equal(app.id('p3todayAgendaRows').children[0].children.at(-1).textContent,'MOCK_PRIVATE_AGENDA');assert.equal(app.id('p3todayAgendaRows').children[1].children.at(-1).textContent,'工作');
+  assert.equal(app.id('p3todayAgenda').hidden,true);
+  function collect(node, cls){return [...(node.className===cls?[node]:[]),...node.children.flatMap(child=>collect(child,cls))]}
+  const grid=app.id('p3calendar');const cards=collect(grid,'p3notionText').map(x=>x.textContent);
+  assert.ok(cards.includes('MOCK_PRIVATE_AGENDA'));assert.ok(cards.includes('工作'));
+  assert.equal(collect(grid,'p3calEntries').length,0);
   assert.equal(app.id('notionUrl').value,'https://app.notion.com/p/mock-shared');
   assert.equal(app.id('dotUrl').value,'https://chatgpt.com/dots/mock-shared');
   assert.equal(app.id('linkSettings').open,false);
@@ -665,3 +668,4 @@ test('Private calendar and shared links load only after the same key; lock purge
   assert.equal(app.id('p3todayAgendaRows').children.length,0);
   const prior=app.data.requests.length;await app.advance(180000);assert.equal(app.data.requests.length,prior);
 });
+
