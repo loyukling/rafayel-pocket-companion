@@ -519,3 +519,56 @@ test('Phase 6: installation is user-triggered, fallback is honest',async()=>{
   app.window.dispatchEvent({type:'appinstalled'});
   assert.equal(app.id('p6install').hidden,true);
 });
+
+test('private Dot composer copies only on explicit click, opens clean configured destination and never persists draft', async () => {
+  const app = setup();
+  const copied = [], opened = [];
+  app.window.navigator = { clipboard: { writeText: async value => copied.push(value) } };
+  app.window.open = (...args) => opened.push(args);
+  const draft = app.id('p4dotDraft'), send = app.id('p4dotSend');
+  assert(draft && send);
+  draft.value = 'Test private draft <example>';
+  await app.flush();
+  assert.equal(copied.length, 0);
+  await send.onclick();
+  assert.match(app.id('p4dotStatus').textContent, /請先在/);
+  assert.equal(opened.length, 0);
+  assert.equal(copied.length, 0);
+  app.id('dotLink').href = 'https://chatgpt.com/dots/test-dot?unnecessary=1#private';
+  const requests = app.data.requests.length;
+  await send.onclick();
+  assert.equal(copied.length, 1);
+  assert.match(copied[0], /^Test private draft <example>/);
+  assert.match(copied[0], /記住適合長期保留的非敏感偏好/);
+  assert.deepEqual(opened, [['https://chatgpt.com/dots/test-dot','_blank','noopener,noreferrer']]);
+  assert.match(app.id('p4dotStatus').textContent, /已複製.*貼上並送出/);
+  assert.equal(app.data.requests.length, requests);
+  assert(!JSON.stringify([...app.data.local,...app.data.session]).includes('Test private draft'));
+  draft.value = 'New unsent private text';
+  app.window.dispatchEvent({type:'rafayel:locked'});
+  assert.equal(draft.value, '');
+  assert.equal(app.id('p4dotStatus').textContent, '');
+});
+
+test('Dot composer handles empty draft, unsafe destinations and clipboard failure without false delivery claim', async () => {
+  const app = setup(), opened = [];
+  app.window.open = (...args) => opened.push(args);
+  const draft = app.id('p4dotDraft'), send = app.id('p4dotSend');
+  draft.value = '  ';
+  await send.onclick();
+  assert.match(app.id('p4dotStatus').textContent, /先寫下/);
+  draft.value = 'sample';
+  for(const href of ['https://chatgpt.com.evil.example/dots/test','https://chatgpt.com:444/dots/test','https://user@chatgpt.com/dots/test','https://chatgpt.com/','javascript:alert(1)']){
+    app.id('dotLink').href = href;
+    await send.onclick();
+    assert.equal(opened.length,0);
+  }
+  app.id('dotLink').href = 'https://chatgpt.com/dots/test';
+  app.window.navigator = {clipboard:{writeText:async()=>{throw Error('blocked')}}};
+  await send.onclick();
+  assert.match(app.id('p4dotStatus').textContent,/無法自動複製/);
+  assert.equal(draft.value,'sample');
+  assert.equal(opened.length,1);
+  app.window.dispatchEvent({type:'pagehide'});
+  assert.equal(draft.value,'');
+});

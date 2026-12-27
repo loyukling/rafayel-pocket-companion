@@ -98,13 +98,18 @@ Phase 3 stores only the current browser-local date and numeric daily completion/
 
 Phase 4 stores only the fixed style, an enable/disable setting, cumulative companionship days, last marked local date, and milestone flags in `rafayel-phase4-memory-v1`. The user can disable or clear this independent record. A disabled record retains only the opt-out flag. Emotional check-ins and recovery mode are not persisted; lock/refresh clears them. All companion dialogue is text-only. Legacy manual routine and voice-speed preferences are removed while scrapbook memory is retained. Adaptive context and model output are held only in page memory. The application makes no new external requests; the optional browser model may require its own download.
 
+### Private Dot conversation handoff
+
+The 私人陪伴 section includes a 說句話 free-text draft. Configure the exact private Dot URL using the existing 個人連結設定 (stored only in your browser). 複製並開啟傲嬌碎嘴魚 copies the draft and an explicit request to remember suitable non-sensitive information, then opens the configured Dot using a clean HTTPS URL. Paste and send inside your Dot: this is a user-initiated handoff, not a verified direct message or memory API. The companion never saves, logs, or transmits drafts to its Worker, browser model, URL, or local storage. Refresh, leaving the page, and lock clear the draft. The system clipboard may retain the copied message; avoid entering secrets or sensitive personal data. A manual-copy fallback is provided if clipboard access fails. Dot conversation history and durable memory are managed by ChatGPT, which decides what to retain.
+
 ## Roadmap
 
 - [x] Visual companion interface
 - [x] Notion task integration
 - [x] Automatic task refresh
 - [x] Session persistence and locking
-- [ ] Direct AI companion integration
+- [x] Private Dot text draft and copy/open handoff
+- [ ] Direct Dot conversation/memory API integration (not verified as supported)
 - [x] Context-aware dialogue, encouragement, rest reminders, daily summary and companion mood
 - [x] Personalised memory, affinity scrapbook, time-aware dialogue, check-ins and recovery mode
 - [x] Interactive portrait, visual mood and time effects, mini companion, idle dialogue and PWA shell
