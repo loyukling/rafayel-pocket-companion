@@ -251,12 +251,7 @@ const readMemory = app => JSON.parse(app.data.local.get(MEMORY) || 'null');
 function change(app, name, value) { app.id(name+'-'+(value||'none')).click(); }
 function selected(app, name, value) { return app.id(name+'-'+(value||'none')).getAttribute('aria-pressed') === 'true'; }
 const routineMode = app => app.id('p4routine').dataset.mode;
-async function dotVisit(app) {
-  app.window.navigator = {clipboard:{writeText:async()=>{}}};
-  app.window.open = ()=>{};
-  app.id('dotLink').href = 'https://chatgpt.com/dots/test';
-  await app.id('p4dotSend').onclick();
-}
+async function dotVisit(app) { app.id('p3rest').onclick(); }
 test('Phase 4: automatic routine, fixed personality, memory opt-out and clear', async () => {
   let app = setup();
   assert.equal(routineMode(app),'balanced');
@@ -554,17 +549,15 @@ test('Phase 6: installation is user-triggered, fallback is honest',async()=>{
   assert.equal(app.id('p6install').hidden,true);
 });
 
-test('Dot opens only an explicitly configured safe URL without drafts', async () => {
-  const app=setup(), opened=[];app.window.open=(...args)=>opened.push(args);
-  assert.equal(app.id('p4dotDraft'),undefined);
-  app.id('p4dotSend').onclick();assert.match(app.id('p4dotStatus').textContent,/請先在/);
-  for(const href of ['https://chatgpt.com.evil.example/dots/test','https://chatgpt.com:444/dots/test','https://user@chatgpt.com/dots/test','javascript:alert(1)']){
-    app.id('dotLink').href=href;app.id('p4dotSend').onclick();
-  }
-  assert.equal(opened.length,0);
-  app.id('dotLink').href='https://chatgpt.com/dots/test-dot?unnecessary=1#private';
+test('Dot opens only an authenticated safe URL without drafts',async()=>{
+  const app=setup(),opened=[];app.window.open=(...args)=>opened.push(args);
+  app.id('p4dotSend').onclick();assert.match(app.id('p4dotStatus').textContent,/請先解鎖/);
+  app.id('dotLink').href='https://chatgpt.com/dots/locked';app.id('p4dotSend').onclick();assert.equal(opened.length,0);
+  await app.login();await app.flush();
+  for(const href of ['https://chatgpt.com.evil.example/dots/test','https://chatgpt.com:444/dots/test','https://user@chatgpt.com/dots/test','javascript:alert(1)']){app.id('dotLink').href=href;app.id('p4dotSend').onclick();}
+  assert.equal(opened.length,0);app.id('dotLink').href='https://chatgpt.com/dots/test-dot?unnecessary=1#private';
   app.id('p4dotSend').onclick();assert.deepEqual(opened,[['https://chatgpt.com/dots/test-dot','_blank','noopener,noreferrer']]);
-  assert.equal(readMemory(app).days,1);assert.equal(app.data.requests.length,0);
+  app.id('lockNotion').onclick();assert.equal(app.id('dotLink').hidden,true);assert.equal(app.id('dotUrl').value,'');
 });
 test('shared book uses server epoch, deduplicates visits, clears separately and respects opt-out',async()=>{
   const app=setup();await app.login();assert.match(app.id('p4sharedStatus').textContent,/已同步/);
@@ -631,32 +624,14 @@ test('undated legacy counters do not become today’s totals',()=>{
   assert.match(app.reload().id('stats').textContent,/專注時段：0 · 休息時段：0/);
 });
 
-test('Personal links restore independently after navigating away; invalid and blank edits preserve prior values',()=>{
-  let app=setup();
-  const notion='https://app.notion.com/example-page';
-  const dot='https://chatgpt.com/dots/example-dot';
-  app.id('notionUrl').value=notion;
-  app.id('notionUrl').dispatchEvent({type:'input'});
-  assert.equal(app.data.local.get('rafayelNotionUrl'),notion);
-  assert.equal(app.id('notionLink').href,notion);
-  app=app.reload();
-  assert.equal(app.id('notionUrl').value,notion);
-  app.id('dotUrl').value=dot;
-  app.id('dotUrl').dispatchEvent({type:'input'});
-  app=app.reload();
-  assert.equal(app.id('dotUrl').value,dot);
-  assert.equal(app.id('notionUrl').value,notion);
-  app.id('notionUrl').value='https://evil.invalid/notion';
-  app.id('notionUrl').dispatchEvent({type:'input'});
-  assert.equal(app.data.local.get('rafayelNotionUrl'),notion);
-  app.id('notionUrl').value='';
-  app.id('notionUrl').dispatchEvent({type:'input'});
-  assert.equal(app.data.local.get('rafayelNotionUrl'),notion);
-  app.id('linkForm').onsubmit({preventDefault(){}});
-  assert.equal(app.data.local.get('rafayelNotionUrl'),notion);
-  app.id('clearLinks').onclick();
-  assert.equal(app.data.local.has('rafayelNotionUrl'),false);
-  assert.equal(app.data.local.has('rafayelDotUrl'),false);
+test('Private links are never stored locally and edits require authenticated explicit save',async()=>{
+  let app=setup();app.data.local.set('rafayelNotionUrl','https://app.notion.com/legacy');app.data.local.set('rafayelDotUrl','https://chatgpt.com/dots/legacy');
+  app=app.reload();assert.equal(app.data.local.has('rafayelNotionUrl'),false);assert.equal(app.data.local.has('rafayelDotUrl'),false);
+  assert.equal(app.id('linkSettings').hidden,true);assert.equal(app.id('dotLink').hidden,true);
+  await app.login();await app.flush();assert.equal(app.id('linkSettings').hidden,false);
+  const old=app.data.links.notion;app.id('notionUrl').value='https://evil.invalid/notion';app.id('linkForm').onsubmit({preventDefault(){}});await app.flush();assert.equal(app.data.links.notion,old);
+  const n='https://app.notion.com/p/new';app.id('notionUrl').value=n;app.id('linkForm').onsubmit({preventDefault(){}});await app.flush();assert.equal(app.data.links.notion,n);
+  assert.equal(app.data.local.has('rafayelNotionUrl'),false);app.id('lockNotion').onclick();assert.equal(app.id('notionUrl').value,'');assert.equal(app.id('notionLink').href,'https://app.notion.com/');assert.equal(app.id('linkSettings').hidden,true);
 });
 
 test('Private calendar and shared links load only after the same key; lock purges agenda and prevents new reads', async()=>{
@@ -674,7 +649,7 @@ test('Private calendar and shared links load only after the same key; lock purge
   assert.equal(app.id('linkSettings').open,false);
   assert.equal([...app.data.local.values()].some(v=>v.includes('MOCK_PRIVATE_AGENDA')),false);
   app.id('dotUrl').value='https://chatgpt.com/dots/new-shared';
-  app.id('dotUrl').dispatchEvent({type:'input'});app.id('dotUrl').dispatchEvent({type:'change'});
+  app.id('linkForm').onsubmit({preventDefault(){}});
   await app.flush();assert.equal(app.data.links.dot,'https://chatgpt.com/dots/new-shared');
   app.id('p3prev').onclick();await app.flush();
   assert.equal(app.id('p3yearDetails').dataset.privateCalendar,'on');
@@ -738,22 +713,13 @@ test('Weekday task grouping, explicit add, confirmed result, same-day dedup and 
  assert.equal([...app.data.local.values()].some(x=>x.includes('Mock new task')||x.includes('Unsaved draft')),false);
 });
 
-test('Private entry restores both links even if embedded webview link storage is unavailable',async()=>{
- const notion='https://app.notion.com/p/mock-private-notion',dot='https://chatgpt.com/dots/mock-private';
- const hash='#'+new URLSearchParams({notion,dot}).toString();
+test('Legacy URL fragments are discarded even with blocked webview storage; only unlock loads links',async()=>{
+ const notion='https://app.notion.com/p/mock-private-notion',dot='https://chatgpt.com/dots/mock-private',hash='#'+new URLSearchParams({notion,dot}).toString();
  const app=setup({blockLinkStorage:true,hash});
- assert.equal(app.id('notionUrl').value,notion);assert.equal(app.id('dotUrl').value,dot);
- assert.equal(app.id('notionLink').href,notion);assert.equal(app.id('dotLink').href,dot);
- assert.equal(app.id('linkSettings').open,false);
- assert.equal(app.data.local.has('rafayelNotionUrl'),false);
- assert.equal(app.data.historyReplacement,undefined);
- assert.equal(app.data.requests.length,0);
- const rep=setup({hash});assert.equal(rep.data.local.get('rafayelNotionUrl'),notion);
- assert.equal(rep.data.historyReplacement,'/');
- await app.login();await app.flush();
- app.id('lockNotion').onclick();await app.flush();
- assert.equal(app.id('notionUrl').value,notion);assert.equal(app.id('dotUrl').value,dot);
- app.id('clearLinks').onclick();assert.equal(app.id('notionUrl').value,'');assert.equal(app.id('dotUrl').value,'');
+ assert.equal(app.id('notionUrl').value,'');assert.equal(app.id('dotUrl').value,'');assert.equal(app.id('notionLink').hidden,true);assert.equal(app.id('dotLink').hidden,true);
+ assert.equal(app.data.historyReplacement,'/');assert.equal(app.data.requests.length,0);await app.login();await app.flush();
+ assert.equal(app.id('notionUrl').value,'https://app.notion.com/p/mock-shared');assert.equal(app.id('dotUrl').value,'https://chatgpt.com/dots/mock-shared');
+ app.id('lockNotion').onclick();await app.flush();assert.equal(app.id('notionUrl').value,'');assert.equal(app.id('dotUrl').value,'');
 });
 
 test('Random daily and rest reflections select ordinary today activities only, without immediate repeats or persistence',async()=>{

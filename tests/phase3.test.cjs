@@ -289,27 +289,14 @@ test('Portrait double click opens the selected Spotify app URI; no visible music
   await portrait.dblclick({force:true});assert.equal(await page.evaluate(()=>window.__spotifyOpened),'spotify:playlist:6KaW5YgXF9Pro6G2PbABbM');
   assert.equal(await page.locator('iframe[src*="spotify"], audio').count(),0);
 });
-test('Individual link paste persists across app reload and compact viewport stays full', async ({page})=>{
-  await page.setViewportSize({width:768,height:450});
-  assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
-  await page.locator('#linkSettings').evaluate(el=>el.open=true);
-  const notion='https://app.notion.com/example-page';
-  const dot='https://chatgpt.com/dots/example-dot';
-  await page.locator('#notionUrl').fill(notion);
-  await page.reload();
-  assert.equal(await page.locator('#notionUrl').inputValue(),notion);
-  await page.locator('#linkSettings').evaluate(el=>el.open=true);
-  await page.locator('#dotUrl').fill(dot);
-  await page.reload();
-  assert.equal(await page.locator('#notionUrl').inputValue(),notion);
-  assert.equal(await page.locator('#dotUrl').inputValue(),dot);
-  await page.setViewportSize({width:1024,height:768});
-  await page.setViewportSize({width:390,height:400});
-  assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
-  await page.locator('#p6mini').click();
-  assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'on');
-  await page.locator('#p6mini').click();
-  assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
+test('Private links stay hidden until authentication; compact viewport remains full',async({page,login,has})=>{
+  await page.setViewportSize({width:768,height:450});assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
+  assert.equal(await page.locator('#linkSettings').isVisible(),false);assert.equal(await page.locator('#dotLink').isVisible(),false);
+  await login();await has('#linkStatus','已載入私人');assert.equal(await page.locator('#linkSettings').isVisible(),true);
+  assert.equal(await page.locator('#notionUrl').inputValue(),'https://app.notion.com/p/mock-shared');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('rafayelNotionUrl')),null);
+  await page.locator('#lockNotion').click();assert.equal(await page.locator('#notionUrl').inputValue(),'');assert.equal(await page.locator('#dotLink').isVisible(),false);
+  await page.setViewportSize({width:390,height:400});assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');await page.locator('#p6mini').click();assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'on');await page.locator('#p6mini').click();assert.equal(await page.locator('body').getAttribute('data-p6-mini'),'off');
 });
 test('Initial unlock reveals calendar and tasks together after delayed month response',async({page,has})=>{
   let respond;await page.route(/\/calendar-month\?month=2026-12(?:&window=13)?$/,route=>{if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'}});respond=route;});
@@ -442,29 +429,12 @@ test('Weekday task groups and explicit authenticated addition', async({page,has,
  assert.equal(await page.locator('#liveTasks input').count(),0);
 });
 
-test('Private entry opens both links when webview storage is restricted',async({page,requests})=>{
- await page.addInitScript(()=>{
-   for(const method of ['getItem','setItem','removeItem']){
-     const original=Storage.prototype[method];
-     Storage.prototype[method]=function(key,...args){
-       if(['rafayelNotionUrl','rafayelDotUrl'].includes(key))throw new Error('mock webview storage restriction');
-       return original.call(this,key,...args);
-     };
-   }
- });
- const notion='https://app.notion.com/p/mock-private-notion',dot='https://chatgpt.com/dots/mock-private';
- const hash=new URLSearchParams({notion,dot}).toString();
+test('Legacy private fragments discarded and never shown before unlock even in an isolated webview',async({page,requests,login,has})=>{
+ await page.addInitScript(()=>{for(const method of ['getItem','setItem','removeItem']){const original=Storage.prototype[method];Storage.prototype[method]=function(key,...args){if(['rafayelNotionUrl','rafayelDotUrl'].includes(key))throw Error('mock isolated storage');return original.call(this,key,...args);};}});
+ const hash=new URLSearchParams({notion:'https://app.notion.com/p/mock-private-notion',dot:'https://chatgpt.com/dots/mock-private'}).toString();
  await page.goto(page.url()+'#'+hash);await page.reload();
- assert.equal(await page.locator('#notionUrl').inputValue(),notion);
- assert.equal(await page.locator('#dotUrl').inputValue(),dot);
- assert.equal(await page.locator('#notionLink').getAttribute('href'),notion);
- assert.equal(await page.locator('#dotLink').getAttribute('href'),dot);
- assert.equal(await page.locator('#linkSettings').evaluate(e=>e.open),false);
- assert.equal(requests(),0);
- assert.ok(page.url().includes('#notion='));
- await page.reload();
- assert.equal(await page.locator('#notionUrl').inputValue(),notion);
- assert.equal(await page.locator('#dotUrl').inputValue(),dot);
+ assert.equal(await page.locator('#notionUrl').inputValue(),'');assert.equal(await page.locator('#dotUrl').inputValue(),'');assert.equal(await page.locator('#linkSettings').isVisible(),false);assert.equal(requests(),0);assert(!page.url().includes('#notion='));
+ await login();await has('#linkStatus','已載入私人');assert.equal(await page.locator('#dotUrl').inputValue(),'https://chatgpt.com/dots/mock-shared');await page.locator('#lockNotion').click();assert.equal(await page.locator('#dotUrl').inputValue(),'');
 });
 
 test('Notion weekday cards match desktop columns and stack on narrow screens',async({page,login,setTasks})=>{
@@ -537,5 +507,11 @@ test('Daily mood restores after unlock and replaces saved choice',async({page,ha
  await page.locator('#p4moodChoice').selectOption('normal');await page.locator('#p4moodSave').click();await has('#p4moodSaveStatus','僅保留最新一筆');
  await page.reload();await has('#p4moodSaveStatus','今天已記錄');assert.equal(await page.locator('#p4moodChoice').evaluate(e=>e.value),'normal');
  await page.locator('#lockNotion').click();assert.equal(await page.locator('#p4moodChoice').evaluate(e=>e.value),'');
+});
+test('Content Security Policy blocks injected inline scripts and retains normal controls',async({page})=>{
+  await page.evaluate(()=>{const script=document.createElement('script');script.textContent='window.__companionUnsafeProbe=1';document.body.append(script);});
+  assert.equal(await page.evaluate(()=>window.__companionUnsafeProbe),undefined);
+  assert.equal(await page.locator('meta[http-equiv="Content-Security-Policy"]').count(),1);
+  await page.getByRole('button',{name:'讀書模式'}).click();assert.equal(await page.locator('#focus-study').getAttribute('aria-pressed'),'true');
 });
 main().catch(error => { console.error(error); process.exitCode = 1; });

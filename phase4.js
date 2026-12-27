@@ -657,13 +657,13 @@
   id('p4dotSend').onclick = () => {
     let destination;
     try {
+      if(id('dotLink').hidden)throw Error('Private link locked');
       destination = new URL(id('dotLink').href);
       if (destination.origin !== 'https://chatgpt.com' || destination.username || destination.password ||
           !/^\/dots\/[A-Za-z0-9_~-]+\/?$/.test(destination.pathname)) throw new Error('Dot not configured');
     } catch {
-      id('linkSettings').open = true;
-      id('dotUrl').focus?.();
-      setText('p4dotStatus', '請先在「個人連結設定」儲存妳的 ChatGPT Dot 網址，再按一次。');
+      setText('p4dotStatus', '請先解鎖陪伴，再開啟私人聊天連結。');
+      id('companionKey')?.focus?.();
       return;
     }
     clearDotStatus();
