@@ -627,7 +627,7 @@
     const milestone=unlockedMilestones[unlockedMilestones.length-1];
     const nextMilestone=milestoneDays.find(m=>book.days<m.day);
     const nextMilestoneLabel=nextMilestone?'下一個牽絆：'+nextMilestone.title+'（第 '+nextMilestone.day+' 天 · 還差 '+(nextMilestone.day-book.days)+' 天）':'所有紀念牽絆均已解鎖';
-    const unlockedLabel=milestone?'已解鎖：'+milestone.title+'（第 '+milestone.day+' 天解鎖）':'尚未解鎖第一個親密牽絆（第 '+milestoneDays[0].day+' 天解鎖）';
+    const unlockedLabel=milestone?'親密牽絆 · '+milestone.title:'親密牽絆 · 尚未解鎖第一個親密牽絆';
     setText('p4milestone', unlockedLabel+'｜'+(milestone?milestone.line:'每一天的陪伴都值得收藏。')+' · '+nextMilestoneLabel);
     setText('p4sharedStatus', sharedStatus + (sharedBook ? ' · 本機紀念冊另保留 '+memory.days+' 天' : ''));
     id('p4clearShared').disabled = !memory.enabled || !sharedReady || sharedBusy || !sharedBook;
