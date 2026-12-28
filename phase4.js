@@ -622,13 +622,13 @@
       '累了就將畫筆擱一擱，想休息時隨時開啟。');
     const book = sharedBook || memory;
     const level = book.days >= 7 ? '星海收藏' : book.days >= 3 ? '海風紀念' : book.days >= 1 ? '小浪花' : '初見海洋';
-    setText('p4affinity', level + ' · 累計陪伴紀念日 ' + book.days + ' 天（平凡日子也值得收藏；不必連續，不會扣分）');
+    setText('p4affinity', level + ' · 累計陪伴 '+book.days+' 天');
     const unlockedMilestones=milestoneDays.filter(m=>book.days>=m.day);
     const milestone=unlockedMilestones[unlockedMilestones.length-1];
     const nextMilestone=milestoneDays.find(m=>book.days<m.day);
-    const currentDayLabel='目前陪伴第 '+book.days+' 天';
-    const nextMilestoneLabel=nextMilestone?' · 下一個：'+nextMilestone.title+'（第 '+nextMilestone.day+' 天，還差 '+(nextMilestone.day-book.days)+' 天）':' · 所有紀念牽絆均已解鎖';
-    setText('p4milestone', milestone?'親密牽絆 · '+milestone.title+'（'+currentDayLabel+'；第 '+milestone.day+' 天解鎖）｜'+milestone.line+nextMilestoneLabel:'親密牽絆 · '+currentDayLabel+'；第一個牽絆於第 '+milestoneDays[0].day+' 天解鎖（還差 '+Math.max(0,milestoneDays[0].day-book.days)+' 天）');
+    const nextMilestoneLabel=nextMilestone?'下一個牽絆：'+nextMilestone.title+'（第 '+nextMilestone.day+' 天 · 還差 '+(nextMilestone.day-book.days)+' 天）':'所有紀念牽絆均已解鎖';
+    const unlockedLabel=milestone?'已解鎖：'+milestone.title+'（第 '+milestone.day+' 天解鎖）':'尚未解鎖第一個親密牽絆（第 '+milestoneDays[0].day+' 天解鎖）';
+    setText('p4milestone', unlockedLabel+'｜'+(milestone?milestone.line:'每一天的陪伴都值得收藏。')+' · '+nextMilestoneLabel);
     setText('p4sharedStatus', sharedStatus + (sharedBook ? ' · 本機紀念冊另保留 '+memory.days+' 天' : ''));
     id('p4clearShared').disabled = !memory.enabled || !sharedReady || sharedBusy || !sharedBook;
     const badges = Object.entries({ task:'浪花拾記・完成一件小事',focus:'調色時刻・完成專注時段',rest:'海岸小憩・給自己休息' })
