@@ -34,8 +34,8 @@
     const handcrafted=milestoneDays.filter(m=>days>=m.day);
     const lastHandcrafted=milestoneDays[milestoneDays.length-1];
     if(days<=lastHandcrafted.day)return handcrafted[handcrafted.length-1]||null;
-    const sequence=Math.floor((days-lastHandcrafted.day-1)/7);
-    return generatedMilestone(sequence);
+    const sequence=Math.floor((days-lastHandcrafted.day)/7)-1;
+    return sequence<0?lastHandcrafted:generatedMilestone(sequence);
   }
   const today = () => {
     const d = new Date();
