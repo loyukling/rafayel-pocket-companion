@@ -197,8 +197,7 @@ test('transient sync failure, successful retry, 401/403 and manual lock', async 
     assert.equal(app.data.session.has(SESSION), false);
     assert.equal(app.id('unlock').hidden, false);
     assert.doesNotMatch(app.id('notionState').textContent, /已完成/);
-    app.data.status = 200; await app.login();  }
-  app.id('lockNotion').onclick();
+    app.data.status = 200; await app.login();  }  app.id('lockNotion').onclick();
   assert.equal(app.data.session.has(SESSION), false);
   assert.equal(app.id('liveTasks').children.length, 0);
   assert.match(app.id('p3dialogue').textContent, /已鎖定/);
@@ -375,7 +374,7 @@ test('Phase 4: non-streak affinity and milestone memory with daily deduplication
   let app = setup();
   await dotVisit(app); await dotVisit(app);
   assert.equal(readMemory(app).days,1);
-  assert.match(app.id('p4affinity').textContent,/尚未解鎖第一個親密牽絆/);
+  assert.match(app.id('p4affinity').textContent,/初遇拾貝/);
   app = app.reload(); await dotVisit(app);
   assert.equal(readMemory(app).days,1);
   await app.advance(2*86400000); await dotVisit(app); assert.equal(readMemory(app).days,2);
@@ -397,8 +396,7 @@ test('Text-only companion: legacy voice setting removed, all interaction paths s
   app = app.reload();
   assert.deepEqual(readMemory(app), {enabled:true,style:'playful',days:3,lastDay:'2026-12-24',badges:5});
   for (const name of ['audio','p4speak','p4voice','p4voiceStatus']) assert.equal(app.id(name), undefined);  assert.doesNotMatch(scripts.join('\n'), /speechSynthesis|SpeechSynthesisUtterance|new\s+Audio\s*\(/);
-  app.id('p6portrait').onclick(); assert.match(app.id('line').textContent,/怎麼|保鏢小姐|海風|浪花|哼|嘿|顏料/);
-  app.run("say('comfort');say('rest');mode('study');start()");
+  app.id('p6portrait').onclick(); assert.match(app.id('line').textContent,/怎麼|保鏢小姐|海風|浪花|哼|嘿|顏料/);  app.run("say('comfort');say('rest');mode('study');start()");
   await app.advance(25*60000);
   assert.match(app.id('line').textContent,/時間到/);
   assert.match(app.id('p4dialogue').textContent,/休息|放鬆|什麼都不趕|海風|喘口氣|懶腰|沒有時鐘|待辦|安靜地坐|肩膀|時間|喝點水/);
@@ -597,8 +595,7 @@ test('separate focus and rest counters, calendar navigation and journal opt-out'
 
 test('daily focus and rest counters reset at midnight, keep timer and journal', async()=>{
   const app=setup();app.data.now=Date.parse('2026-12-25T22:50:00Z');  app.run("mode('work');start()");await app.advance(25*60000);
-  app.run("mode('rest');start()");await app.advance(5*60000);
-  assert.match(app.id('stats').textContent,/專注時段：1 · 休息時段：1/);
+  app.run("mode('rest');start()");await app.advance(5*60000);  assert.match(app.id('stats').textContent,/專注時段：1 · 休息時段：1/);
   const day1=JSON.parse(app.data.local.get('rafayel-phase3-journal-v1'))['2026-12-25'];
   assert.equal(day1.work,1500);assert.equal(day1.rest,300);
   const reloaded=app.reload();assert.match(reloaded.id('stats').textContent,/專注時段：1 · 休息時段：1/);
