@@ -84,3 +84,7 @@ Unofficial personal fan project inspired by Rafayel from Love and Deepspace; not
 ### Privacy hardening (Version 1.0)
 
 Private API requests omit browser credentials and referrer information, explicitly reject redirects, and bypass caching. Private responses use no-store protections. The public API address is not a credential; access is verified server-side. Sensitive details and credentials are not included in this repository.
+
+### Selective mood privacy (Version 1.0)
+
+The saved-mood permission is distinct from scrapbook memory. It defaults to off; a user may still choose a temporary local mood. The server rejects reads and writes that lack consent, and revision checks prevent delayed clients from restoring deleted records. Deletion is an explicit action scoped to the selected day and removes records from the active Notion view by moving them to trash, not permanent provider-side erasure. Normal task, focus and scrapbook functions do not require this permission. External Notion readers have their own permissions.

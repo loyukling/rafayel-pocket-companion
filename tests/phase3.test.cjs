@@ -36,7 +36,7 @@ async function main() {
       page.on('pageerror', e => errors.push(e.message));
       let tasks = [{ id: 'a', name: 'PRIVATE_TASK_A', checked: false }, { id: 'b', name: 'PRIVATE_TASK_B', checked: true }];
       let status = 200, patches = 0, requests = 0;
-      let book={days:0,lastDay:'',badges:0,epoch:0};const journal=new Map();let savedMood=null;
+      let book={days:0,lastDay:'',badges:0,epoch:0};const journal=new Map();let savedMood=null,moodAllowed=false,moodRev=0;
       await page.route(endpoint.replace('/tasks','/**'), async route => {
         const request = route.request();
         const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS' };
@@ -44,7 +44,7 @@ async function main() {
         requests++;
         assert.equal(request.headers().authorization, 'Bearer ' + fakeKey);
         if (status !== 200) return route.fulfill({ status, headers, json: { success: false, error: 'mock error' } });
-        if(request.url().endsWith('/mood-log')){if(request.method()==='GET')return route.fulfill({headers,json:{success:true,available:true,date:'2026-12-25',mood:savedMood}});const x=request.postDataJSON();assert.deepEqual(Object.keys(x).sort(),['mood','recordId']);const created=savedMood===null;savedMood=x.mood;return route.fulfill({headers,json:{success:true,created,date:'2026-12-25',mood:savedMood,frequentStress:x.mood==='stress'}});}
+        if(request.url().endsWith('/mood-log')){const date=new Date(Date.now()+8*3600000).toISOString().slice(0,10),result=(extra={})=>route.fulfill({headers,json:{success:true,available:true,date,allowed:moodAllowed,revision:moodRev,mood:moodAllowed?savedMood:null,...extra}});if(request.method()==='GET')return result();const x=request.postDataJSON();assert.equal(x.revision,moodRev);moodRev++;if(request.method()==='PATCH'){moodAllowed=x.allowed;return result({mood:null});}if(request.method()==='DELETE'){savedMood=null;return result({mood:null,deletedToday:true});}assert.equal(moodAllowed,true);const created=savedMood===null;savedMood=x.mood;return result({created,mood:savedMood,frequentStress:x.mood==='stress'});}
         if(request.url().endsWith('/personal-links')){
           return route.fulfill({headers,json:{success:true,links:{notion:'https://app.notion.com/p/mock-shared',dot:'https://chatgpt.com/dots/mock-shared'}}});
         }
@@ -509,15 +509,14 @@ test('Private mood save and repeated-stress support are explicit and locked',asy
  await page.locator('#p4moodChoice').selectOption('stress');
  assert.equal(await page.locator('#p4moodAdvice').isVisible(),false);
  assert.equal(await page.locator('#p4moodSave').isEnabled(),false);
- await login();await has('#p4moodSaveStatus','已連線');
- await page.locator('#p4moodSave').click();
+ await login();await has('#p4moodSaveStatus','尚未授權');await page.locator('#p4moodConsent').check();await has('#p4moodSaveStatus','已授權');
+ await page.locator('#p4moodChoice').selectOption('stress');await page.locator('#p4moodSave').click();
  await has('#p4moodSaveStatus','已儲存');
  await has('#p4moodAdvice','反覆記下壓力');
  await page.locator('#lockNotion').click();assert.equal(await page.locator('#p4moodChoice').evaluate(e=>e.value),'');assert.equal(await page.locator('#p4moodAdvice').isVisible(),false);
 });
 test('Daily mood restores after unlock and replaces saved choice',async({page,has,login})=>{
- await login();await has('#p4moodSaveStatus','已連線');
- await page.locator('summary').filter({hasText:'個人陪伴設定與記憶'}).click();
+ await login();await page.locator('summary').filter({hasText:'個人陪伴設定與記憶'}).click();await has('#p4moodSaveStatus','尚未授權');await page.locator('#p4moodConsent').check();await has('#p4moodSaveStatus','已授權');
  await page.locator('#p4moodChoice').selectOption('good');await page.locator('#p4moodSave').click();await has('#p4moodSaveStatus','已儲存');
  await page.locator('#p4moodChoice').selectOption('normal');await page.locator('#p4moodSave').click();await has('#p4moodSaveStatus','僅保留最新一筆');
  await page.reload();await has('#p4moodSaveStatus','今天已記錄');assert.equal(await page.locator('#p4moodChoice').evaluate(e=>e.value),'normal');

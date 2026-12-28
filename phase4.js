@@ -102,7 +102,7 @@
     }
   }
 
-  let recovery = false, selectedFeeling = '', moodWrite=null, moodRecordId=null, moodRecorded=false, moodConnection='idle', moodCheck=null, frequentStress=false, moodDay='', savedFeeling='';
+  let recovery = false, selectedFeeling = '', moodWrite=null, moodRecordId=null, moodRecorded=false, moodConnection='idle', moodCheck=null, frequentStress=false, moodDay='', savedFeeling='', moodAllowed=false, moodRevision=null, moodPendingDate='', moodLastCheck=0, moodManual=false;
   let focusIntent = '', afterFocus = false, taskState = 'unknown', adaptiveMode = 'balanced';
   const panel = document.createElement('section');
   panel.innerHTML = `<h2>🐚 私人陪伴</h2>
@@ -119,7 +119,7 @@
     <h3>海洋紀念冊 · 親密陪伴</h3>
     <p id="p4affinity"></p><p id="p4milestone"></p><p id="p4badges"></p>
     <details><summary>個人陪伴設定與記憶</summary>
-      <p>對話風格：<strong id="p4style">傲嬌碎嘴魚</strong> · 畫室裡的海風、俏皮與關心</p><p><label>今天的心情 <select id="p4moodChoice"><option value="">清除心情（不記錄）</option><option value="skip">不想回答</option><option value="good">還不錯</option><option value="normal">普普通通</option><option value="tired">有點累</option><option value="stress">壓力有點大</option></select></label></p><p><button type="button" id="p4moodSave" disabled>儲存今天心情至私人 Notion</button></p><p id="p4moodSaveStatus" role="status"></p><p id="p4moodAdvice" role="status" hidden></p>
+      <p>對話風格：<strong id="p4style">傲嬌碎嘴魚</strong> · 畫室裡的海風、俏皮與關心</p><p><label>今天的心情 <select id="p4moodChoice"><option value="">清除心情（不記錄）</option><option value="skip">不想回答</option><option value="good">還不錯</option><option value="normal">普普通通</option><option value="tired">有點累</option><option value="stress">壓力有點大</option></select></label></p><p><label><input type="checkbox" id="p4moodConsent" disabled> 允許儲存及使用 Notion 心情紀錄</label></p><p><small>不勾選時，只使用本頁主動選擇的心情，不讀取舊紀錄。撤回同意不會刪除既有 Notion 紀錄。</small></p><p><button type="button" id="p4moodDelete" disabled>刪除今天已儲存的心情</button></p><p><button type="button" id="p4moodSave" disabled>儲存今天心情至私人 Notion</button></p><p id="p4moodSaveStatus" role="status"></p><p id="p4moodAdvice" role="status" hidden></p>
       <p>自動日常陪伴：<strong id="p4routine"></strong></p>
       <p id="p4routineReason" role="status"></p>
       <p><small id="p4aiStatus" role="status"></small></p>
@@ -609,7 +609,11 @@
     previousGreeting=greeting;
     setText('p4greeting',greeting);
     setText('p4dialogue', respond());
-    id('p4moodSave').disabled=!selectedFeeling||taskState==='unknown'||moodConnection!=='ready'||!!moodWrite||moodRecorded;
+    id('p4moodConsent').checked=moodAllowed;
+    id('p4moodConsent').disabled=moodConnection!=='ready'||!!moodWrite||moodRevision===null;
+    id('p4moodDelete').disabled=moodConnection!=='ready'||!!moodWrite||moodRevision===null;
+    id('p4moodDelete').textContent=moodPendingDate?'重試未確認的刪除':'刪除今天已儲存的心情';
+    id('p4moodSave').disabled=!selectedFeeling||taskState==='unknown'||moodConnection!=='ready'||!!moodWrite||moodRecorded||!moodAllowed||!!moodPendingDate||moodRevision===null;
     id('p4moodSave').textContent=savedFeeling&&selectedFeeling!==savedFeeling?'更新今天的心情':'儲存今天心情至私人 Notion';
     id('p4moodChoice').disabled=!!moodWrite;
     id('p4moodAdvice').hidden=!(selectedFeeling==='stress'&&frequentStress);
@@ -671,33 +675,63 @@
     window.open(destination.origin + destination.pathname, '_blank', 'noopener,noreferrer');
   };
   id('p4recovery').onchange = () => setRecovery(id('p4recovery').checked);
-  async function checkMoodConnection(){
-    if(moodConnection!=='idle'||moodCheck||taskState==='unknown')return;
+  const moodURL='https://rafayel-notion-api.krystaloyukling.workers.dev/mood-log';
+  function clearMoodContext(clearManual=true){
+    const hadSensitive=!!(savedFeeling||frequentStress||((clearManual||!moodManual)&&selectedFeeling));
+    savedFeeling='';frequentStress=false;moodRecordId=null;moodRecorded=false;
+    if(clearManual||!moodManual){selectedFeeling='';moodManual=false;id('p4moodChoice').value='';}
+    if(hadSensitive){cancelRequest();requestKey='';suggestion='';attempted=false;}
+  }
+  function applyMoodState(data,read=false){
+    if(data.success!==true||data.available!==true||typeof data.allowed!=='boolean'||!Number.isSafeInteger(data.revision)||data.revision<0)throw Error('privacy_control_unavailable');
+    const changed=moodRevision!==null&&moodRevision!==data.revision;
+    moodAllowed=data.allowed;moodRevision=data.revision;moodDay=data.date||sgMoodDay();moodPendingDate=typeof data.pendingDate==='string'?data.pendingDate:'';
+    if(!moodAllowed||moodPendingDate||data.deletedToday){clearMoodContext(changed);}
+    else if(read){
+      const value=['skip','good','normal','tired','stress'].includes(data.mood)?data.mood:'';
+      if(changed){clearMoodContext(true);}
+      savedFeeling=value;
+      if(!moodManual){selectedFeeling=value;id('p4moodChoice').value=value;}
+      moodRecorded=!!savedFeeling&&selectedFeeling===savedFeeling;
+    }
+    moodLastCheck=Date.now();moodConnection='ready';
+  }
+  async function checkMoodConnection(force=false){
+    if(moodCheck||moodWrite||taskState==='unknown'||(!force&&moodLastCheck&&Date.now()-moodLastCheck<15000))return;
     let key;try{key=sessionStorage.getItem('rafayel-companion-session-v2')}catch{}if(!key)return;
     const c=new AbortController();moodCheck=c;moodConnection='checking';
     const timeout=setTimeout(()=>c.abort(),12000);
-    try{const res=await fetch('https://rafayel-notion-api.krystaloyukling.workers.dev/mood-log',{headers:{Authorization:'Bearer '+key},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:c.signal});const data=await res.json();if(moodCheck!==c||c.signal.aborted)return;moodConnection=res.ok&&data.success===true&&data.available===true?'ready':'unavailable';if(moodConnection==='ready'){moodDay=data.date||sgMoodDay();savedFeeling=['skip','good','normal','tired','stress'].includes(data.mood)?data.mood:'';if(!selectedFeeling&&savedFeeling){selectedFeeling=savedFeeling;id('p4moodChoice').value=savedFeeling;}moodRecorded=!!savedFeeling&&selectedFeeling===savedFeeling;}}catch{if(moodCheck===c)moodConnection='unavailable';}finally{clearTimeout(timeout);if(moodCheck===c){moodCheck=null;if(moodConnection==='checking')moodConnection='unavailable';setText('p4moodSaveStatus',moodConnection==='ready'?(savedFeeling?'私人心情紀錄已連線；今天已記錄，可更改。':'私人心情紀錄已連線。'):'私人心情紀錄尚未連線；請確認 Notion 授權後重新解鎖。');render();}}
+    try{
+      const res=await fetch(moodURL,{headers:{Authorization:'Bearer '+key},credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:c.signal,redirect:'error'});
+      const data=await res.json();if(moodCheck!==c||c.signal.aborted)return;
+      if(!res.ok)throw Error('unavailable');applyMoodState(data,true);
+      setText('p4moodSaveStatus',moodPendingDate?'先完成上次刪除，暫不讀取或儲存。':moodAllowed?(savedFeeling?'私人心情紀錄已連線；今天已記錄，可更改。':'私人心情紀錄已連線。'):'尚未授權；既有紀錄不會讀入小窩。');
+    }catch{if(moodCheck===c){moodConnection='unavailable';moodAllowed=false;moodRevision=null;clearMoodContext(false);setText('p4moodSaveStatus','未能確認隱私設定；已停止讀取和儲存。');}}
+    finally{clearTimeout(timeout);if(moodCheck===c){moodCheck=null;if(moodConnection==='checking')moodConnection='unavailable';render();}}
   }
   id('p4moodChoice').value='';
-  id('p4moodChoice').onchange=()=>{const v=id('p4moodChoice').value;selectedFeeling=['skip','good','normal','tired','stress'].includes(v)?v:'';moodWrite?.abort();moodWrite=null;moodRecordId=null;moodRecorded=!!savedFeeling&&selectedFeeling===savedFeeling;frequentStress=false;setText('p4moodSaveStatus',moodConnection==='ready'?(savedFeeling?'今天已有一筆紀錄；更改後儲存會取代。':'私人心情紀錄已連線。'):'');render();};
-  id('p4moodSave').onclick=async()=>{
-    if(!selectedFeeling||taskState==='unknown'||moodConnection!=='ready'||moodWrite||moodRecorded)return;
-    let key;try{key=sessionStorage.getItem('rafayel-companion-session-v2')}catch{}
-    if(!key){setText('p4moodSaveStatus','請先解鎖陪伴，心情仍未儲存。');return;}
-    if(!moodRecordId){try{moodRecordId=crypto.randomUUID()}catch{setText('p4moodSaveStatus','此裝置無法安全建立紀錄。');return;}}
+  id('p4moodChoice').onchange=()=>{const v=id('p4moodChoice').value;selectedFeeling=['skip','good','normal','tired','stress'].includes(v)?v:'';moodManual=!!selectedFeeling;moodRecordId=null;moodRecorded=!!savedFeeling&&selectedFeeling===savedFeeling;frequentStress=false;render();};
+  async function changeMood(method,data){
+    if(moodWrite||moodRevision===null||moodConnection!=='ready')return;
+    let key;try{key=sessionStorage.getItem('rafayel-companion-session-v2')}catch{}if(!key)return;
     const controller=new AbortController();moodWrite=controller;
-    const mood=selectedFeeling,recordId=moodRecordId;
-    const timeout=setTimeout(()=>controller.abort(),12000);
-    setText('p4moodSaveStatus','正在儲存本次選擇…');render();
+    const timeout=setTimeout(()=>controller.abort(),15000);
     try{
-      const response=await fetch('https://rafayel-notion-api.krystaloyukling.workers.dev/mood-log',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({mood,recordId}),signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error'});
-      const data=await response.json();
-      if(moodWrite!==controller||controller.signal.aborted)return;
-      if(!response.ok||data.success!==true)throw Error('not_confirmed');
-      moodRecorded=true;savedFeeling=mood;moodDay=data.date||sgMoodDay();frequentStress=mood==='stress'&&data.frequentStress===true;setText('p4moodSaveStatus',data.created===false?'今天的心情已更新，僅保留最新一筆。':'今天的心情已儲存至私人 Notion。');
-    }catch{if(moodWrite===controller)setText('p4moodSaveStatus','未能確認儲存；可再試一次，今天只保留最新一筆，不會刻意增加次數。');}
-    finally{clearTimeout(timeout);if(moodWrite===controller){moodWrite=null;render();}}
-  };
+      const res=await fetch(moodURL,{method,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,revision:moodRevision}),signal:controller.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'});
+      const result=await res.json();if(moodWrite!==controller||controller.signal.aborted)return;
+      if(!res.ok)throw Error('not_confirmed');
+      applyMoodState(result,false);
+      if(method==='POST'){
+        savedFeeling=result.mood;selectedFeeling=result.mood;id('p4moodChoice').value=result.mood;moodManual=false;moodRecorded=true;frequentStress=result.mood==='stress'&&result.frequentStress===true;
+        setText('p4moodSaveStatus',result.created===false?'今天的心情已更新，僅保留最新一筆。':'今天的心情已儲存至私人 Notion。');
+      }else if(method==='DELETE'){clearMoodContext(true);setText('p4moodSaveStatus','已從 Notion 使用中的紀錄移除；垃圾桶與備份仍依 Notion 保留政策處理。');}
+      else {clearMoodContext(true);setText('p4moodSaveStatus',moodAllowed?'已授權，可自行選擇心情並儲存。':'已撤回同意；停止讀取舊心情，不影響陪伴。');}
+    }catch{if(moodWrite===controller){moodAllowed=false;moodRevision=null;moodConnection='unavailable';clearMoodContext(true);setText('p4moodSaveStatus','尚未確認變更，已停止使用心情紀錄；請重新同步。');}}
+    finally{clearTimeout(timeout);if(moodWrite===controller){moodWrite=null;render();if(moodConnection!=='ready')void checkMoodConnection(true);}}
+  }
+  id('p4moodConsent').onchange=()=>{const allowed=id('p4moodConsent').checked;if(!allowed)clearMoodContext(true);return changeMood('PATCH',{allowed});};
+  id('p4moodDelete').onclick=()=>{if(window.confirm('確定將這一天的 Notion 心情紀錄移到垃圾桶？其他日期及非敏感陪伴紀念冊不受影響。')){clearMoodContext(true);return changeMood('DELETE',{date:moodPendingDate||sgMoodDay()});}};
+  id('p4moodSave').onclick=()=>{if(!selectedFeeling||!moodAllowed||moodPendingDate||moodRecorded||moodWrite)return;try{moodRecordId=crypto.randomUUID()}catch{return;}return changeMood('POST',{mood:selectedFeeling,date:sgMoodDay(),recordId:moodRecordId});};
   id('p4remember').onchange = () => {
     const enabled = id('p4remember').checked;
     if (!enabled) { stopShared('共享記憶已停用'); memory = { ...defaults(), enabled: false }; }
@@ -743,7 +777,7 @@
   window.addEventListener('rafayel:locked', () => {
     clearDotStatus();
     stopShared('已鎖定 · 本機紀念冊');
-    taskState = 'unknown'; recentVisual = []; selectedFeeling=''; id('p4moodChoice').value=''; moodWrite?.abort();moodWrite=null;moodRecordId=null;moodRecorded=false;frequentStress=false;moodCheck?.abort();moodCheck=null;moodConnection='idle';moodDay='';savedFeeling='';setText('p4moodSaveStatus','');
+    taskState = 'unknown'; recentVisual = []; selectedFeeling=''; id('p4moodChoice').value=''; moodWrite?.abort();moodWrite=null;moodRecordId=null;moodRecorded=false;frequentStress=false;moodCheck?.abort();moodCheck=null;moodConnection='idle';moodDay='';savedFeeling='';moodAllowed=false;moodRevision=null;moodPendingDate='';moodLastCheck=0;moodManual=false;setText('p4moodSaveStatus','');
     cancelRequest(); requestKey = ''; suggestion = ''; attempted = false;
     if (recovery) setRecovery(false); else render();
   });
@@ -752,7 +786,7 @@
     memory = read(); if(!memory.enabled)stopShared('共享記憶已停用'); settings(); render();
   });
   setInterval(() => { if (!document.hidden) render(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) {clearMoodContext(false);void checkMoodConnection(true);render();} else if(!moodManual) {clearMoodContext(false);render();} });
   window.addEventListener('pagehide', () => { clearDotStatus(); cancelRequest(); if (download) download.abort(); attempted = false; });
   const nav=window.navigator;
   id('p4phone').hidden=!(nav && (/iPhone|iPad|iPod/i.test(nav.userAgent||'') || (nav.platform==='MacIntel' && nav.maxTouchPoints>1)));
