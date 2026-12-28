@@ -16,6 +16,14 @@ This register is an execution tracker, not a security certification. A control i
 - Do not run load, fuzz, destructive or credential-guessing tests against production.
 - Treat browser-delivered code and configuration as public. No frontend value is a secret.
 
+## Latest hardening activity
+
+- PR [#15](https://github.com/loyukling/rafayel-pocket-companion/pull/15) was squash-merged to `main` as `f76ec636b7102a361fac8db1c2e014fca52869f1`.
+- The merged PR contains the v1.0 remediation register and the user-confirmed Companion Memory page audience (`Only people invited`); it does not verify the Notion integration's page grants or inherited access.
+- Latest PR head checked before merge: `f490c7c9d198887a03f320f2ad027c97963649d4`.
+- GitHub Actions on that exact head reported success for CodeQL, Gitleaks full-history scanning, syntax/regression tests and Playwright browser regression.
+- The checks are repository-level evidence only. Production Worker, bindings, secrets, Companion Key configuration/value, Notion sharing and production data were not changed.
+
 ## Evidence-backed current baseline
 
 | Area | Observed state | Status |
