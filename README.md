@@ -318,6 +318,14 @@ The v1.0 repository automation baseline was added in PR #7 and merged as commit 
 
 These repository checks are automated safeguards, not a penetration test. A successful Gitleaks run does not prove that no secret was ever exposed outside the scanned repository history, and a successful CodeQL run does not prove the absence of all vulnerabilities.
 
+### Latest v1.0 hardening evidence (29 December 2026)
+
+- The v1.0 security remediation register is maintained at [`docs/V1_SECURITY_REMEDIATION_REGISTER.md`](docs/V1_SECURITY_REMEDIATION_REGISTER.md); update it together with this README for each hardening change.
+- PR [#15](https://github.com/loyukling/rafayel-pocket-companion/pull/15) added the evidence-backed remediation register and was squash-merged after checks passed.
+- On PR head `f490c7c9d198887a03f320f2ad027c97963649d4`, the latest GitHub Actions checks reported success for CodeQL JavaScript analysis, Gitleaks full-history scanning, JavaScript syntax/regression tests and Playwright browser regression.
+- These results apply to that commit and test scope only; they do not establish production Worker security, Notion integration grants, or a penetration-test result.
+- The Companion Key design and configuration remain unchanged. No production Worker deployment, binding/secret change, or Notion permission change was performed.
+
 ### Reproduce the tests
 
 ```bash
