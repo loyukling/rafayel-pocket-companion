@@ -625,7 +625,10 @@
     setText('p4affinity', level + ' · 累計陪伴紀念日 ' + book.days + ' 天（平凡日子也值得收藏；不必連續，不會扣分）');
     const unlockedMilestones=milestoneDays.filter(m=>book.days>=m.day);
     const milestone=unlockedMilestones[unlockedMilestones.length-1];
-    setText('p4milestone', milestone?'親密牽絆 · '+milestone.title+'（第 '+milestone.day+' 天）｜'+milestone.line:'親密牽絆 · 畫冊慢慢添色，不需要每天來。');
+    const nextMilestone=milestoneDays.find(m=>book.days<m.day);
+    const currentDayLabel='目前陪伴第 '+book.days+' 天';
+    const nextMilestoneLabel=nextMilestone?' · 下一個：'+nextMilestone.title+'（第 '+nextMilestone.day+' 天，還差 '+(nextMilestone.day-book.days)+' 天）':' · 所有紀念牽絆均已解鎖';
+    setText('p4milestone', milestone?'親密牽絆 · '+milestone.title+'（'+currentDayLabel+'；第 '+milestone.day+' 天解鎖）｜'+milestone.line+nextMilestoneLabel:'親密牽絆 · '+currentDayLabel+'；第一個牽絆於第 '+milestoneDays[0].day+' 天解鎖（還差 '+Math.max(0,milestoneDays[0].day-book.days)+' 天）');
     setText('p4sharedStatus', sharedStatus + (sharedBook ? ' · 本機紀念冊另保留 '+memory.days+' 天' : ''));
     id('p4clearShared').disabled = !memory.enabled || !sharedReady || sharedBusy || !sharedBook;
     const badges = Object.entries({ task:'浪花拾記・完成一件小事',focus:'調色時刻・完成專注時段',rest:'海岸小憩・給自己休息' })
