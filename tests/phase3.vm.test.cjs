@@ -376,12 +376,14 @@ test('Phase 4: non-streak affinity and milestone memory with daily deduplication
   let app = setup();
   await dotVisit(app); await dotVisit(app);
   assert.equal(readMemory(app).days,1);
-  assert.match(app.id('p4affinity').textContent,/小浪花/);
+  assert.match(app.id('p4affinity').textContent,/尚未解鎖第一個親密牽絆/);
   app = app.reload(); await dotVisit(app);
   assert.equal(readMemory(app).days,1);
   await app.advance(2*86400000); await dotVisit(app); assert.equal(readMemory(app).days,2);
+  assert.match(app.id('p4affinity').textContent,/初遇拾貝/);
   await app.advance(86400000); await dotVisit(app);
-  assert.match(app.id('p4affinity').textContent,/海風紀念/);
+  assert.match(app.id('p4affinity').textContent,/初遇拾貝/);
+  assert.doesNotMatch(app.id('p4affinity').textContent,/畫室遊戲|麵條奇遇|下一個牽絆/);
   await app.login();
   const task=app.id('liveTasks').querySelectorAll('input')[0]; task.checked=true; task.onchange(); await app.flush();
   assert.match(app.id('p4badges').textContent,/完成一件小事/);
@@ -563,7 +565,8 @@ test('shared book uses server epoch, deduplicates visits, clears separately and 
   const app=setup();await app.login();assert.match(app.id('p4sharedStatus').textContent,/已同步/);
   app.id('p3rest').onclick();await app.flush();assert.equal(app.data.book.days,1);
   app.id('p3rest').onclick();await app.flush();assert.equal(app.data.book.days,1);
-  const second=app.reload();await second.flush();assert.match(second.id('p4affinity').textContent,/1 天/);
+  const second=app.reload();await second.flush();assert.match(second.id('p4affinity').textContent,/尚未解鎖第一個親密牽絆/);
+  assert.match(second.id('p4milestone').textContent,/每一天的陪伴都值得收藏/);
   second.id('p4clearShared').onclick();await second.flush();assert.equal(second.data.book.days,0);assert.equal(second.data.book.epoch,1);
   second.id('p4remember').checked=false;second.id('p4remember').onchange();
   const before=second.data.requests.filter(r=>r.url.endsWith('/memory')).length;
@@ -752,7 +755,7 @@ test('Private companion greeting and response vary by local time and on same-tab
 
  test('Private mood selection adapts locally, and clears on lock and reload', async()=>{let app=setup();await app.login();app.id('p4moodChoice').value='tired';app.id('p4moodChoice').onchange();assert.equal(routineMode(app),'rest');assert.match(app.id('p4dialogue').textContent,/休息|放慢|喘口氣|簡單一點|照顧|留白/);app.id('lockNotion').onclick();assert.equal(app.id('p4moodChoice').value,'');app.id('p4moodChoice').value='stress';app.id('p4moodChoice').onchange();assert.equal(app.reload().id('p4moodChoice').value,'');});
 
- test('Scrapbook time milestones are earned only from retained real day counts',()=>{const app=setup();const key='rafayel-phase4-memory-v1';const original=JSON.stringify({enabled:true,style:'playful',days:12,lastDay:'2026-12-25',badges:0});app.data.local.set(key,original);const open=app.reload();assert.match(open.id('p4milestone').textContent,/第 12 天/);assert.match(open.id('p4affinity').textContent,/12 天/);const stored=JSON.parse(open.data.local.get(key));assert.equal(stored.days,12);assert(!Object.hasOwn(stored,'milestone'));open.id('p4clearMemory').onclick();assert.doesNotMatch(open.id('p4milestone').textContent,/第 12 天/);});
+ test('Scrapbook milestones show only the currently earned entry and retain the real day count',()=>{const app=setup();const key='rafayel-phase4-memory-v1';const original=JSON.stringify({enabled:true,style:'playful',days:12,lastDay:'2026-12-25',badges:0});app.data.local.set(key,original);const open=app.reload();assert.match(open.id('p4affinity').textContent,/畫室遊戲/);assert.match(open.id('p4milestone').textContent,/留一小段玩耍的時間/);assert.doesNotMatch(open.id('p4affinity').textContent,/下一個|麵條奇遇|第 16 天/);const stored=JSON.parse(open.data.local.get(key));assert.equal(stored.days,12);assert(!Object.hasOwn(stored,'milestone'));open.id('p4clearMemory').onclick();assert.match(open.id('p4affinity').textContent,/尚未解鎖第一個親密牽絆/);assert.match(open.id('p4milestone').textContent,/每一天的陪伴都值得收藏/);});
 
  test('Explicit private mood logging requires verified unlock and a deliberate click',async()=>{let app=setup();app.id('p4moodChoice').value='stress';app.id('p4moodChoice').onchange();assert.equal(app.id('p4moodSave').disabled,true);assert(!app.data.moods);await app.login();app.id("p4moodConsent").checked=true;await app.id("p4moodConsent").onchange();app.id('p4moodChoice').value='skip';app.id('p4moodChoice').onchange();assert(!app.data.moods);await app.id('p4moodSave').onclick();assert.equal(app.data.moods.length,1);assert.equal(app.data.moods[0].mood,'skip');assert.equal(app.id('p4moodSave').disabled,true);app.id('p4moodChoice').value='';app.id('p4moodChoice').onchange();assert.equal(app.data.moods.length,1);app.id('lockNotion').onclick();assert.equal(app.id('p4moodChoice').value,'');assert.equal(app.id('p4moodSave').disabled,true);});
 

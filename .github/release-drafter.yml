@@ -1,0 +1,32 @@
+name-template: 'Rafayel Pocket Companion v$RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
+change-template: '- $TITLE (#$NUMBER)'
+categories:
+  - title: '✨ Features'
+    labels:
+      - feature
+      - enhancement
+  - title: '🔒 Security'
+    labels:
+      - security
+  - title: '🛠 Maintenance'
+    labels:
+      - maintenance
+      - dependencies
+  - title: '🐛 Fixes'
+    labels:
+      - bug
+      - fix
+  - title: '📦 Other changes'
+    labels:
+      - '*'
+exclude-labels:
+  - skip-changelog
+template: |
+  ## What's changed
+  $CHANGES
+
+  ## Verification
+  - Automated regression and security workflows are linked below.
+  - Review deployment status before announcing this release.
+  $CONTRIBUTORS

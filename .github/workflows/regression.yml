@@ -1,19 +1,44 @@
 name: Companion regression
+
 on:
   push:
   pull_request:
+    branches: [main]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: companion-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: Syntax and regression tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - run: node --test tests/phase3.vm.test.cjs tests/sw.test.cjs
-      - run: npm install --no-save --no-package-lock playwright@1.57.0
-      - run: npx playwright install --with-deps chromium
-      - run: node tests/phase3.test.cjs
+      - name: Check JavaScript syntax
+        run: |
+          node --check phase3.js
+          node --check phase4.js
+          node --check phase6.js
+          node --check sw.js
+          node --check tests/phase3.test.cjs
+          node --check tests/phase3.vm.test.cjs
+          node --check tests/sw.test.cjs
+      - name: Run fast regression tests
+        run: node --test tests/phase3.vm.test.cjs tests/sw.test.cjs
+      - name: Install pinned browser test dependency
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser regression tests
+        run: node tests/phase3.test.cjs
