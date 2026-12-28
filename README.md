@@ -1,6 +1,6 @@
 # 🐚 Rafayel Pocket Companion | 傲嬌碎嘴魚・口袋陪伴
 
-A personal ocean-blue and lavender companion with Traditional Chinese dialogue, Notion task synchronization, focus/rest timing, a private scrapbook and a progressive web app.
+A personal ocean-blue and lavender companion with Traditional Chinese dialogue, authenticated Notion task and selected-memory features, focus/rest timing, a private scrapbook and a progressive web app. Its long-term architecture centres on an explicitly authorised shared Companion Memory page; automatic ChatGPT Dot memory synchronisation is not currently implemented.
 
 [Open Rafayel Pocket Companion](https://loyukling.github.io/rafayel-pocket-companion/)
 
@@ -32,6 +32,53 @@ No new paid APIs or embedded audio. Version 2.0 is reserved for future major cap
 
 - Private companion and live Notion tasks use matched panel dimensions even when either content expands; on narrow devices they stack without content clipping. Mini mode is unchanged.
 
+## Companion Memory architecture (28 December 2026)
+
+The long-term direction is to make **🐟 Companion Memory** the authorised, shared source of truth for the relationship and continuity between ChatGPT Dot (傲嬌碎嘴魚) and Rafayel Pocket Companion.
+
+```text
+ChatGPT Dot — 傲嬌碎嘴魚
+          │
+          ▼
+🐟 Companion Memory — shared Notion page
+  Preferences · Goals · Milestones · Scrapbook
+          ▲
+          │ authenticated access through
+          │
+Rafayel Pocket Companion
+  GitHub Pages · Cloudflare Worker · Notion API
+```
+
+### Memory principles
+
+- **Long-term, intentional memory:** keep stable preferences, ongoing goals, meaningful milestones and selected scrapbook memories. Companion Memory is not an archive of every daily interaction.
+- **One authorised source:** the designated private Notion Companion Memory page is intended to be the canonical record. The Pocket Companion should consume and update only the approved fields through the authenticated Worker.
+- **Separate operational data:** live tasks, focus sessions, journal metrics and optional mood records remain separate features with their own retention and consent rules. They must not silently become permanent companion memories.
+- **User control:** memory access and changes should be explicit, scoped and revocable. Private Notion content, page IDs, credentials and private Dot URLs must never be committed to this public repository.
+- **No implied ChatGPT integration:** the current app does not have direct access to the ChatGPT Memory API or Dot's private conversation history. The Dot link is a navigation hand-off, not proof of automatic two-way synchronisation.
+
+### Current implementation vs. target
+
+| Area | Current state |
+|---|---|
+| Shared scrapbook | The authenticated `/memory` route supports the existing shared scrapbook counters and server epoch. It is not yet the complete structured Companion Memory schema. |
+| Companion Memory categories | Preferences, Goals, Milestones and selected Scrapbook entries are the intended structure; a complete schema and field-level CRUD/access rules remain future work. |
+| Dot connection | The app can open a locally configured, validated HTTPS Dot destination after unlock. Automatic Dot-to-Notion or Dot-to-app memory synchronisation is not implemented. |
+| Cloudflare and Notion | The Worker is the private API boundary. The frontend does not contain a Notion integration token; the Worker must remain restricted to designated resources and approved operations. |
+| Multi-device continuity | Shared Notion-backed data provides a foundation, but sessionStorage-based Companion Key handling is not a durable device identity or a hardened multi-device authorisation system. |
+| Consistency | Shared scrapbook updates still rely on Worker/Notion behaviour; atomic concurrent multi-device writes and conflict resolution are not guaranteed. |
+
+### Next milestones
+
+1. **Define the canonical schema:** specify fields, data types, ownership, validation, versioning and deletion behaviour for Preferences, Goals, Milestones and selected Scrapbook entries.
+2. **Implement scoped memory operations:** expose only the required authenticated read/create/update/delete operations through the Worker; keep task, journal and mood permissions independent.
+3. **Connect Dot deliberately:** choose an authorised integration method that does not assume access to ChatGPT's internal memory or conversation history. Require explicit user approval for memory writes.
+4. **Harden multi-device access:** replace the assumption that a tab session is a trusted device with a documented authentication, revocation and recovery design.
+5. **Verify the real deployment:** test the live Worker and Notion integration, concurrent updates, revocation, and iPhone/iPad Safari behaviour in addition to mocked CI tests.
+
+Until these milestones are implemented and verified, treat Companion Memory as the **target architecture**, not a claim that full Dot synchronisation or complete cross-device memory management is already live.
+
+---
 ## Features and architecture
 
 | Feature | Behaviour |
