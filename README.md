@@ -23,7 +23,8 @@ Rafayel Pocket Companion brings everyday companionship and personal organisation
 | Scrapbook | Separate local scrapbook and authenticated shared scrapbook counters, visit dates and badge milestones. |
 | Mood privacy | Temporary local check-ins and a separate explicit permission for saving a daily mood record to Notion. |
 | Personal links | Authenticated retrieval of configured private Notion and Dot destinations; validated HTTPS navigation and lock-time clearing. |
-| Convenience | iOS/iPadOS Shortcut call hand-off and portrait double-tap Spotify playlist hand-off. |
+| Convenience | iOS/iPadOS Shortcut call hand-off. |
+| Spotify integration | Double-tap Rafayel's portrait to open the configured Spotify playlist using the Spotify app's native URI. A single tap keeps its existing companion interaction; Spotify playback is not embedded in the PWA. |
 | PWA | Responsive desktop/tablet/mobile layout, install support, static-shell caching and offline shell fallback. |
 
 ## 1. What Version 1.0 can do
