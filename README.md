@@ -295,11 +295,28 @@ Automated regression checks are maintained in the repository.
 | `tests/phase3.vm.test.cjs` | Deterministic tests with mocked Worker responses for task authentication, lock and authentication failure, synchronisation recovery, local data minimisation, mood consent/revision handling and private-state clearing. |
 | `tests/phase3.test.cjs` | Playwright Chromium tests using mocked Worker responses and synthetic credentials. Exercises unlock/lock, private content visibility, mood/privacy UI, task handling and browser interface regressions. |
 | `tests/sw.test.cjs` | Service-worker tests for public-shell-only caching, API and Authorization bypass, mutation and query rejection, obsolete cache cleanup and offline fallback. |
-| `.github/workflows/regression.yml` | GitHub Actions workflow triggered by pushes and pull requests. Uses Node.js 22 for tests and runs the VM, service-worker and Playwright Chromium suites. Workflow permissions are restricted to `contents: read`. |
+| `.github/workflows/regression.yml` | GitHub Actions workflow for pushes, pull requests targeting `main`, and manual dispatch. Uses Node.js 22, checks JavaScript syntax, runs VM and service-worker tests, installs pinned Playwright/Chromium, and runs browser regression tests. Uses `contents: read`, a 15-minute job timeout and concurrency cancellation. |
 
 The repository records a successful prior regression run for commit `358fbea3` (28 December 2026). A prior passing run is not evidence that every later commit or the current deployed environment has passed the same checks.
 
 **Test isolation:** the automated browser and VM suites use mocked Worker responses and synthetic credentials. They do not exercise the live Notion workspace or prove the deployed Worker configuration secure.
+
+### GitHub automation and security workflows
+
+The v1.0 repository automation baseline was added in PR #7 and merged as commit `106d5ab7a40695ea7f33a86952a31c2d392cb183`.
+
+| Workflow / configuration | Behaviour |
+|---|---|
+| `.github/workflows/security.yml` | Runs CodeQL JavaScript analysis and Gitleaks secret scanning on pushes to `main`, pull requests targeting `main`, manual dispatch and a weekly schedule. |
+| CodeQL | Uses GitHub's CodeQL JavaScript analysis action and requires `security-events: write` to publish analysis results. |
+| Gitleaks | Scans the full Git history in the workflow checkout for potential exposed secrets. The workflow passes the GitHub token to the action; it does not require Notion or Cloudflare credentials. |
+| `.github/dependabot.yml` | Checks GitHub Actions dependencies weekly on Monday at 02:00 Singapore time, with up to five open update pull requests. |
+| `.github/workflows/release-drafter.yml` | Updates a draft GitHub release after pushes to `main` or manual dispatch. Its token permissions are `contents: write` and `pull-requests: read`. |
+| `.github/release-drafter.yml` | Defines release title/tag templates and groups changes into Features, Security, Maintenance, Fixes and Other changes. |
+
+**Post-merge verification:** the workflows triggered by commit `106d5ab7a40695ea7f33a86952a31c2d392cb183` completed successfully: JavaScript syntax checks, VM/service-worker tests, Playwright Chromium browser tests, CodeQL analysis, Gitleaks scanning and draft release-note generation. This records the result for that commit only; subsequent commits require their own checks.
+
+These repository checks are automated safeguards, not a penetration test. A successful Gitleaks run does not prove that no secret was ever exposed outside the scanned repository history, and a successful CodeQL run does not prove the absence of all vulnerabilities.
 
 ### Reproduce the tests
 
@@ -335,6 +352,17 @@ Version 1.0 includes meaningful application-layer privacy and security controls,
 
 Preserve the existing production configuration while the v1.0 architecture is stabilised. Authentication, Worker routing, Notion permission and data-flow changes must be reviewed, tested and explicitly approved before production deployment.
 
+### Production change-control boundary
+
+The GitHub automation baseline is separate from production application infrastructure. Until a change is explicitly approved:
+
+- Do not modify or redeploy the production Cloudflare Worker, its routes, bindings, secrets, domains or environment settings.
+- Do not modify Notion database schemas, integration grants, Companion Memory permissions or private page-sharing settings.
+- Keep CI and security workflow changes isolated from production deployment configuration.
+- Review findings first, reproduce and validate proposed fixes outside production, and retain a rollback path before any approved deployment.
+
+GitHub Actions' successful checks do not authorise a production change.
+
 ---
 
 ## 6. Out of scope for Version 1.0
@@ -367,7 +395,11 @@ These items must not be presented as current features until implemented and veri
 | `manifest.webmanifest` | PWA manifest. |
 | `icons/` | Public application icons. |
 | `tests/` | Automated regression and privacy tests. |
-| `.github/workflows/regression.yml` | CI regression workflow. |
+| `.github/workflows/regression.yml` | JavaScript syntax and application regression workflow. |
+| `.github/workflows/security.yml` | Scheduled and event-triggered CodeQL and Gitleaks checks. |
+| `.github/workflows/release-drafter.yml` | Automated draft release notes. |
+| `.github/dependabot.yml` | Weekly GitHub Actions dependency update configuration. |
+| `.github/release-drafter.yml` | Release-note categories and templates. |
 
 ---
 
