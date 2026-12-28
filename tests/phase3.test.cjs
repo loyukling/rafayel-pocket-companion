@@ -39,12 +39,12 @@ async function main() {
       let book={days:0,lastDay:'',badges:0,epoch:0};const journal=new Map();let savedMood=null,moodAllowed=false,moodRev=0;
       await page.route(endpoint.replace('/tasks','/**'), async route => {
         const request = route.request();
-        const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS' };
+        const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS' };
         if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
         requests++;
         assert.equal(request.headers().authorization, 'Bearer ' + fakeKey);
         if (status !== 200) return route.fulfill({ status, headers, json: { success: false, error: 'mock error' } });
-        if(request.url().endsWith('/mood-log')){const date=new Date(Date.now()+8*3600000).toISOString().slice(0,10),result=(extra={})=>route.fulfill({headers,json:{success:true,available:true,date,allowed:moodAllowed,revision:moodRev,mood:moodAllowed?savedMood:null,...extra}});if(request.method()==='GET')return result();const x=request.postDataJSON();assert.equal(x.revision,moodRev);moodRev++;if(request.method()==='PATCH'){moodAllowed=x.allowed;return result({mood:null});}if(request.method()==='DELETE'){savedMood=null;return result({mood:null,deletedToday:true});}assert.equal(moodAllowed,true);const created=savedMood===null;savedMood=x.mood;return result({created,mood:savedMood,frequentStress:x.mood==='stress'});}
+        if(request.url().endsWith('/mood-log')){const date='2026-12-25',result=(extra={})=>route.fulfill({headers,json:{success:true,available:true,date,allowed:moodAllowed,revision:moodRev,mood:moodAllowed?savedMood:null,...extra}});if(request.method()==='GET')return result();const x=request.postDataJSON();assert.equal(x.revision,moodRev);moodRev++;if(request.method()==='PATCH'){moodAllowed=x.allowed;return result({mood:null});}if(request.method()==='DELETE'){savedMood=null;return result({mood:null,deletedToday:true});}assert.equal(moodAllowed,true);const created=savedMood===null;savedMood=x.mood;return result({created,mood:savedMood,frequentStress:x.mood==='stress'});}
         if(request.url().endsWith('/personal-links')){
           return route.fulfill({headers,json:{success:true,links:{notion:'https://app.notion.com/p/mock-shared',dot:'https://chatgpt.com/dots/mock-shared'}}});
         }
