@@ -203,3 +203,10 @@ No test may use production credentials or write to production Notion.
 ## Explicitly out of scope for automatic execution
 
 This register does not authorise production Worker deployment, secret rotation, binding changes, Notion permission changes, public repository visibility changes, data deletion, load testing against production or Git history rewriting. Each requires its own reviewed change and explicit approval.
+
+### Latest repository-governance observation (29 December 2026)
+
+- A read-only GitHub API check of the default `main` branch reported `protected: false` and branch protection `enabled: false` at the time of inspection.
+- This is direct evidence that GitHub branch protection was not enabled for the inspected default branch at that time. It does not rule out other organisation-level controls or external governance.
+- Risk R-09 is therefore updated from partially verified to **Confirmed gap — remediation requires owner approval**.
+- Recommended owner action: enable an appropriate GitHub ruleset/branch protection policy requiring pull requests and the relevant regression/security checks, and restrict force-push/deletion. Review the policy in GitHub settings before enabling; no settings were changed by this audit.

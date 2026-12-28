@@ -418,3 +418,7 @@ These items must not be presented as current features until implemented and veri
 Unofficial personal fan project inspired by Rafayel from *Love and Deepspace*. Not affiliated with or endorsed by the original creators.
 
 **Privacy reminder:** this is a public source repository. Never commit Companion Keys, Notion integration tokens, private Notion page identifiers, private Dot URLs, session credentials or other private account information.
+
+### Repository governance finding (29 December 2026)
+
+A read-only GitHub API inspection reported that branch protection was disabled on the default `main` branch at the time checked. This is a confirmed governance gap for the inspected branch. Enabling an appropriate ruleset, requiring pull requests and security/regression checks, and restricting force-push/deletion remain owner-approved actions; no repository settings were changed. Track this in [R-09 of the security remediation register](docs/V1_SECURITY_REMEDIATION_REGISTER.md).
