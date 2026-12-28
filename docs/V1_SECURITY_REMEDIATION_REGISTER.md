@@ -28,7 +28,8 @@ This register is an execution tracker, not a security certification. A control i
 | Worker secrets | Secret bindings named COMPANION_KEY and NOTION_TOKEN exist; values were not read. | Binding presence only |
 | Worker source parity | Deployed Worker source is not maintained as a version-controlled source of truth in this public repository. | Open |
 | Worker rate limit | AUTH_RATE_LIMIT binding was observed with a configured 90 requests / 60 seconds. Effective abuse resistance is untested. | Open |
-| Notion access | Companion Memory page content states it must not be publicly shared. Fetch did not expose Share-menu audience or complete integration grants. | Unverified |
+| Notion page audience | User confirmed Companion Memory General access is `Only people invited`. This confirms the page-level audience setting only. | User-confirmed |
+| Notion integration scope | Exact integration page-access grants and inherited access scope have not yet been independently verified. | Open |
 | Branch protection | Read attempt was denied by GitHub integration permissions. | Unverified |
 | Runtime telemetry | Worker logs and traces are disabled. | Confirmed |
 
@@ -79,9 +80,10 @@ This register is an execution tracker, not a security certification. A control i
 
 ### R-04 — Verify Notion privacy and least privilege
 **Priority:** Critical  
-**Status:** User-side Share-menu verification still required
+**Status:** Page audience confirmed; integration scope remains open
 
-- Verify Companion Memory and every private operational page have the intended audience, ideally invite-only.
+- Companion Memory General access was confirmed by the user as `Only people invited`; record this as page-level evidence.
+- Verify every other private operational page has the intended audience, ideally invite-only.
 - Verify the Notion integration is connected only to the minimum required pages and data sources.
 - Verify the parent page's audience does not unintentionally broaden access to descendants.
 - Confirm no public Notion Site or web-published setting exposes private pages.
@@ -89,7 +91,7 @@ This register is an execution tracker, not a security certification. A control i
 - Confirm Worker page IDs are fixed server-side and the browser cannot select arbitrary Notion page IDs.
 - Record evidence without copying private page content or invitee personal details into this public repository.
 
-**Acceptance evidence:** user-confirmed Share-menu audience and integration page-access review, recorded privately.
+**Acceptance evidence:** Companion Memory page audience is user-confirmed as `Only people invited`. Still required: integration page-access review and audience checks for other private operational pages, recorded privately.
 
 ### R-05 — Worker API contract and authorisation tests
 **Priority:** High  
