@@ -208,7 +208,7 @@ Origin checks and CORS are not authentication. Non-browser clients can forge an 
 - The Notion integration token is maintained as a Worker-side secret binding.
 - The public frontend is not intended to expose the Notion integration credential.
 
-The integration's actual page grants and sharing audience remain an independent Notion permission boundary and require owner-side verification.
+The Companion Memory page's General access audience was confirmed by the owner as **Only people invited**. This is page-level confirmation only: the Rafayel Pocket Companion integration's exact page grants, inherited access scope and other private operational page audiences still require verification.
 
 ### 3.4 Private request transport
 
@@ -331,13 +331,15 @@ The browser suite can use `CHROMIUM_PATH` to select a local Chromium executable.
 
 ---
 
+The active hardening evidence and remediation status are tracked in [`docs/V1_SECURITY_REMEDIATION_REGISTER.md`](docs/V1_SECURITY_REMEDIATION_REGISTER.md). Update this README in the same hardening change whenever verified capabilities, security controls, limitations or test evidence change; keep claims aligned with the register and do not describe open items as completed.
+
 ## 5. Known limitations and remaining security work
 
 The following items are intentionally not presented as completed hardening:
 
 1. **Companion Key lifecycle:** independently validate key entropy, rotation, revocation, recovery and safe distribution. Do not share the actual key in issues, documentation or chat.
 2. **Hardened session management:** replace long-lived bearer-key handling in browser session storage with a reviewed session design, including expiry, device/session listing and revocation. This was recorded as a later v1.0 hardening milestone, not a completed production feature.
-3. **Notion permission review:** verify the live integration's exact page/database grants and the Companion Memory page's Share audience. The application cannot compensate for an overly broad Notion share setting.
+3. **Notion permission review:** Companion Memory General access is owner-confirmed as **Only people invited**. Verify the live integration's exact page/database grants, inherited access scope and the audiences of other private operational pages. The application cannot compensate for an overly broad Notion share setting.
 4. **Live route and method review:** test each production route and method for missing/invalid credentials, unauthorised operations, arbitrary resource selection, malformed input and over-limit behaviour.
 5. **Rate-limit verification:** verify actual production thresholds, counting behaviour and failure modes using an authorised test plan.
 6. **Privacy lifecycle:** exercise consent withdrawal, deletion, retention and cross-device revalidation against the live service.
