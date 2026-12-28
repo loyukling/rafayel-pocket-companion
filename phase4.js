@@ -714,7 +714,7 @@
   async function changeMood(method,data){
     if(moodWrite||moodRevision===null||moodConnection!=='ready')return;
     let key;try{key=sessionStorage.getItem('rafayel-companion-session-v2')}catch{}if(!key)return;
-    const controller=new AbortController();moodWrite=controller;render();
+    const controller=new AbortController();moodWrite=controller;id('p4moodConsent').disabled=true;id('p4moodDelete').disabled=true;id('p4moodSave').disabled=true;
     const timeout=setTimeout(()=>controller.abort(),15000);
     try{
       const res=await fetch(moodURL,{method,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,revision:moodRevision}),signal:controller.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'});
