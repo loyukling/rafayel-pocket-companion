@@ -207,7 +207,7 @@ test('Phase 4 browser: private check-in, recovery, preference persistence and me
   assert.equal(await page.locator('#p4talk').count(),0);
   assert.equal(await page.locator('#p4dotDraft').count(),0);
   await page.locator('#p3rest').click();
-  await has('#p4affinity', '1 天');
+  await has('#p4affinity', '尚未解鎖第一個親密牽絆');
   await has('#p4sharedStatus','已同步');
   await reload();
   assert.equal(await page.locator('#p4feeling-none').count(),0);
