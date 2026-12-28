@@ -80,3 +80,7 @@ The simulated and browser suites use mocked Worker responses and fake credential
 
 Unofficial personal fan project inspired by Rafayel from Love and Deepspace; not affiliated with or endorsed by the original creators.
 
+
+### Privacy hardening (Version 1.0)
+
+Private API requests omit browser credentials and referrer information, explicitly reject redirects, and bypass caching. Private responses use no-store protections. The public API address is not a credential; access is verified server-side. Sensitive details and credentials are not included in this repository.

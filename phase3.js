@@ -248,7 +248,7 @@
       for(const row of dirty){
         if(controller.signal.aborted||generation!==journalGeneration)break;
         const data=snapshot(row),signature=JSON.stringify(data);
-        const res=await fetch(JOURNAL_URL,{method:'PATCH',headers,body:signature,cache:'no-store',credentials:'omit',signal:controller.signal});
+        const res=await fetch(JOURNAL_URL,{method:'PATCH',headers,body:signature,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
         const reply=await res.json();
         if(generation!==journalGeneration||controller.signal.aborted)return;
         if(!res.ok||!reply.success||!safeRemote(reply.entry)||reply.entry.date!==data.date||reply.entry.key!==data.key)throw Error('sync failed');
@@ -257,7 +257,7 @@
       if(generation===journalGeneration&&!controller.signal.aborted){
         const year=String(viewYear);
         if(/^20\d\d$/.test(year)){
-          const res=await fetch(JOURNAL_URL+'?year='+year,{headers,cache:'no-store',credentials:'omit',signal:controller.signal});
+          const res=await fetch(JOURNAL_URL+'?year='+year,{headers,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
           const reply=await res.json();
           if(generation!==journalGeneration||controller.signal.aborted)return;
           if(!res.ok||!reply.success||!Array.isArray(reply.entries))throw Error('read failed');
