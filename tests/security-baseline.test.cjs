@@ -40,7 +40,7 @@ test('browser API requests do not persist or forward credentials by default', ()
 test('Companion Key is stored only in sessionStorage, not localStorage', () => {
   const all = html + '\n' + phase3 + '\n' + phase4;
   assert.match(all, /sessionStorage\.getItem\(['"]rafayel-companion-session-v2['"]\)/);
-  assert.match(all, /sessionStorage\\.setItem\\((?:storageKey|SESSION_KEY),\\s*key\\)/);
+  assert.match(all, /sessionStorage\.setItem\((?:storageKey|SESSION_KEY),\s*key\)/);
   assert.doesNotMatch(all, /localStorage\.(?:getItem|setItem)\(['"]rafayel-companion-session-v2['"]/);
 });
 
