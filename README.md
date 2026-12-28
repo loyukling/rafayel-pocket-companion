@@ -123,6 +123,65 @@ node tests/phase3.test.cjs
 
 The simulated and browser suites use mocked Worker responses and fake credentials, never a live Notion workspace. Browser suite can use `CHROMIUM_PATH`. CI runs both suites on pushes and pull requests. Live integration, Safari/device tests and deployment verification are separate acceptance steps.
 
+## Security hardening and verification (Version 1.0)
+
+This section records controls present in the repository and the automated checks used to protect them. It is an implementation and regression-testing record, **not a claim of independent penetration testing or a formal security certification**.
+
+### Security controls implemented
+
+| Control area | Implementation | Security purpose / boundary |
+|---|---|---|
+| API authentication | Private Worker routes use the Companion Key as a Bearer credential. The frontend keeps the key in tab-scoped `sessionStorage` only after authentication; task/calendar and private-link data are fetched after unlock. | Prevents unauthenticated access through the intended application flow. A shared bearer key is not individual user identity, MFA or a hardened device-bound session. |
+| Server-side request validation | The Worker is the API boundary for Notion operations. Its configured browser-origin checks, route-specific validation, bounded task-write payloads and managed rate limiting provide defence in depth. | Reduces cross-origin misuse, malformed writes and request abuse. Origin checks are not authentication and non-browser clients can forge an Origin header. Rate limits are approximate and do not replace strong credentials. |
+| Restricted Notion access | Application routes target designated Notion resources and approved operations rather than accepting arbitrary caller-selected workspace/page IDs. The Notion integration token remains server-side in the Worker environment. | Limits the application surface and avoids publishing the integration credential in frontend code. The integration's actual Notion page/database shares and permissions remain an independent access boundary. |
+| Request privacy | Private fetches explicitly use `credentials: 'omit'`, `cache: 'no-store'`, `redirect: 'error'` and `referrerPolicy: 'no-referrer'` where applicable; requests that can run for a long time are bounded with `AbortController` timeouts. | Avoids ambient browser credentials, referrer leakage, redirect-based credential forwarding and reuse of cached private API responses. |
+| Lock and revocation behaviour | Lock clears the in-memory private views, private links, active key in the current tab and pending private requests. Authentication failures (401/403) return the interface to the locked state. Generation checks prevent stale asynchronous responses from repainting a later session. | Reduces exposure after lock or rejected authentication. A client-side lock is not server-side credential revocation; an offline tab/device cannot receive immediate revocation. |
+| Private link handling | Notion and Dot destinations are loaded only after authenticated unlock, validated against allowed HTTPS destinations/paths, kept out of public source and removed from the page on lock. Legacy local-storage values and URL-fragment links are purged. | Keeps personal navigation links out of the public repository and unauthenticated page state. A private link is not an authentication factor. |
+| Content Security Policy | The page defines a restrictive CSP, including a deny-by-default policy and explicit script, style, image and connection allowances; inline event handlers are not used as the application event model. | Reduces the browser's permitted execution and resource-loading surface. CSP is defence in depth, not a substitute for safe DOM handling or server authorisation. |
+| PWA cache isolation | The service worker caches an explicit allow-list of public shell assets only. It bypasses API hosts, requests carrying an Authorization header, non-GET requests, arbitrary query strings and non-allow-listed paths. Static shell retrieval is network-first with an offline fallback; obsolete caches owned by this app are removed on activation. | Prevents the PWA cache from becoming a store for Notion API responses, bearer-key requests or private application data. |
+| Consent and data minimisation | Mood logging is a separate opt-in permission; local/temporary mood choices are possible without cloud saving. Revision checks protect against stale writes restoring deleted/withdrawn data. Journal records exclude task titles, dialogue and mood text. Local and shared scrapbook data remain separate. | Keeps optional personal records separate from ordinary task/focus/scrapbook operations and limits stored content. Cloud deletion moves selected records to Notion trash; this is not a guarantee of permanent provider-side erasure. |
+| Shared memory governance | The Companion Memory page is the intended explicitly authorised source for durable preferences, goals, milestones and selected scrapbook memories. The present shared scrapbook endpoint is not the full structured Companion Memory schema, and automatic ChatGPT Dot memory synchronisation is not implemented. | Prevents the README from implying access to ChatGPT internal memory or private conversation history that the app does not have. |
+
+### Security regression testing
+
+Automated tests are maintained in the repository:
+
+| Test suite | Coverage evidenced by test code |
+|---|---|
+| `tests/phase3.vm.test.cjs` | Deterministic VM tests with mocked Worker responses for authenticated task flows, session persistence, lock/401/403 clearing, failed-sync recovery, task update deduplication, local data minimisation, date rollover, mood consent/revision handling and private-state clearing. |
+| `tests/phase3.test.cjs` | Playwright Chromium browser tests using a mocked Worker and synthetic credentials. Covers unlock/lock behaviour, private links hidden before authentication and cleared after lock, task-sync error handling, mood/privacy UI, viewport layouts and other application regressions. |
+| `tests/sw.test.cjs` | Service-worker tests verify public-shell-only cache installation, deletion of obsolete app caches, bypass of Worker/API and Authorization-bearing requests, rejection of mutations/arbitrary query data, and network-first/offline cache behaviour. |
+| GitHub Actions | `.github/workflows/regression.yml` runs on pushes and pull requests. It uses Node.js 22, executes the VM and service-worker suites, installs Playwright 1.57.0 and Chromium, then runs the browser suite. Workflow permissions are restricted to `contents: read`. |
+
+**Test isolation:** the VM and browser suites use mocked Worker responses and fake credentials. They do not call the live Notion workspace or prove the deployed Cloudflare Worker configuration is secure.
+
+### Latest verified CI result
+
+- Workflow: **Companion regression**
+- Run: **#75**
+- Commit: `358fbea3ccc91da508766d09b54421b4dbd8fd45`
+- Trigger: push to `main`
+- Recorded result: **success** (28 December 2026, 14:24 UTC)
+- GitHub Actions: https://github.com/loyukling/rafayel-pocket-companion/actions/runs/52314466923
+
+A successful CI run means the configured automated suites passed for that commit. It does not mean that live API authorisation, Cloudflare configuration, Notion permissions, real-device behaviour or external attack resistance have been independently verified.
+
+### Verification still required / security backlog
+
+The following must remain explicit acceptance work rather than being described as completed:
+
+1. **Live Worker authorisation review:** verify every route and HTTP method against the deployed Worker; test missing, invalid, expired/rotated and over-limit keys; confirm no route permits arbitrary Notion resource selection.
+2. **Secret lifecycle:** validate Companion Key entropy, secure storage, rotation, revocation and recovery. The current tab-scoped key handling is not a device identity system; same-origin JavaScript can read it while the page is unlocked.
+3. **Origin and abuse controls:** verify production allow-lists, CORS behaviour, rate-limit thresholds and failure modes from outside the browser. Origin/CORS controls must not be treated as authentication.
+4. **Notion least privilege:** inspect the live integration's page/database grants and confirm that only the explicitly approved Companion Memory and operational resources are shared.
+5. **Privacy lifecycle:** exercise consent withdrawal, revision conflicts, deletion, Notion trash/retention and multi-device revalidation against the live service. Offline devices cannot receive immediate lock or revocation signals.
+6. **Deployment and device checks:** verify the live Cloudflare Worker and GitHub Pages deployment, production CSP response/document policy, and Safari on iPhone/iPad in addition to the mocked Chromium suite.
+7. **Independent security assessment:** conduct a threat-model review and targeted security testing (including authentication/authorisation boundaries, input validation, XSS/CSP, rate limiting and information disclosure) before making any penetration-test or certification claim.
+
+**Release boundary:** preserve the current production configuration while Version 1.0 architecture is stabilised. Security changes that affect authentication, Worker routing, Notion permissions or data flows should be reviewed and tested before deployment.
+
+---
+
 ## Disclaimer
 
 Unofficial personal fan project inspired by Rafayel from Love and Deepspace; not affiliated with or endorsed by the original creators.
