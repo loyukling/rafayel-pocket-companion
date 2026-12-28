@@ -682,6 +682,8 @@
     if(clearManual||!moodManual){selectedFeeling='';moodManual=false;id('p4moodChoice').value='';}
     if(hadSensitive){cancelRequest();requestKey='';suggestion='';attempted=false;}
   }
+  function failMoodRead(){moodConnection='unavailable';moodAllowed=false;moodRevision=null;moodLastCheck=0;clearMoodContext(false);setText('p4moodSaveStatus','未能確認隱私設定；已停止讀取和儲存。');}
+  function cancelMoodRead(){const check=moodCheck;moodCheck=null;check?.abort();failMoodRead();}
   function applyMoodState(data,read=false){
     if(data.success!==true||data.available!==true||typeof data.allowed!=='boolean'||!Number.isSafeInteger(data.revision)||data.revision<0)throw Error('privacy_control_unavailable');
     const changed=moodRevision!==null&&moodRevision!==data.revision;
@@ -700,14 +702,14 @@
     if(moodCheck||moodWrite||taskState==='unknown'||(!force&&moodLastCheck&&Date.now()-moodLastCheck<15000))return;
     let key;try{key=sessionStorage.getItem('rafayel-companion-session-v2')}catch{}if(!key)return;
     const c=new AbortController();moodCheck=c;moodConnection='checking';
-    const timeout=setTimeout(()=>c.abort(),12000);
+    const timeout=setTimeout(()=>{if(moodCheck===c){cancelMoodRead();render();}},12000);
     try{
       const res=await fetch(moodURL,{headers:{Authorization:'Bearer '+key},credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:c.signal,redirect:'error'});
       const data=await res.json();if(moodCheck!==c||c.signal.aborted)return;
       if(!res.ok)throw Error('unavailable');applyMoodState(data,true);
       setText('p4moodSaveStatus',moodPendingDate?'先完成上次刪除，暫不讀取或儲存。':moodAllowed?(savedFeeling?'私人心情紀錄已連線；今天已記錄，可更改。':'私人心情紀錄已連線。'):'尚未授權；既有紀錄不會讀入小窩。');
-    }catch{if(moodCheck===c){moodConnection='unavailable';moodAllowed=false;moodRevision=null;clearMoodContext(false);setText('p4moodSaveStatus','未能確認隱私設定；已停止讀取和儲存。');}}
-    finally{clearTimeout(timeout);if(moodCheck===c){moodCheck=null;if(moodConnection==='checking')moodConnection='unavailable';render();}}
+    }catch{if(moodCheck===c)failMoodRead();}
+    finally{clearTimeout(timeout);if(moodCheck===c){moodCheck=null;if(moodConnection==='checking')failMoodRead();render();}}
   }
   id('p4moodChoice').value='';
   id('p4moodChoice').onchange=()=>{const v=id('p4moodChoice').value;selectedFeeling=['skip','good','normal','tired','stress'].includes(v)?v:'';moodManual=!!selectedFeeling;moodRecordId=null;moodRecorded=!!savedFeeling&&selectedFeeling===savedFeeling;frequentStress=false;render();};
@@ -771,7 +773,7 @@
     if(memory.enabled){sharedReady=true;void syncShared();}
     void checkMoodConnection();render();
   });
-  window.addEventListener('rafayel:sync-failed', () => { taskState = 'unknown'; render(); });
+  window.addEventListener('rafayel:sync-failed', () => { taskState = 'unknown'; cancelMoodRead(); render(); });
   window.addEventListener('rafayel:rest-choice', () => { if(recovery) setRecovery(false); });
   window.addEventListener('rafayel:rested', () => { afterFocus = false; if (focusIntent === 'rest') focusIntent = ''; rememberVisit('rest'); render(); });
   window.addEventListener('rafayel:locked', () => {
