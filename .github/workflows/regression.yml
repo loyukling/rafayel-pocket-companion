@@ -34,8 +34,9 @@ jobs:
           node --check tests/phase3.test.cjs
           node --check tests/phase3.vm.test.cjs
           node --check tests/sw.test.cjs
+          node --check tests/security-baseline.test.cjs
       - name: Run fast regression tests
-        run: node --test tests/phase3.vm.test.cjs tests/sw.test.cjs
+        run: node --test tests/phase3.vm.test.cjs tests/sw.test.cjs tests/security-baseline.test.cjs
       - name: Install pinned browser test dependency
         run: npm install --no-save --no-package-lock playwright@1.57.0
       - name: Install Chromium
