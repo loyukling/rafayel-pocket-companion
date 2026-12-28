@@ -129,7 +129,7 @@
       <button type="button" id="p4clearShared" disabled>清除 Notion 共享紀念冊</button>
       <p id="p4sharedStatus" role="status"></p>
       <p id="p4memoryStatus" role="status"></p>
-      <p id="p4privacyNotice"><small>復原模式僅暫存於本頁。解鎖後讀取今日已儲存的心情；主動儲存才寫入私人 Notion。新加坡每天只保留最新一筆，當天重選並儲存會更新原紀錄，不另計次數；鎖定會收起心情。清除畫面上的選擇不刪除 Notion 紀錄，可在私人資料庫管理。選擇性保存固定偏好與紀念冊數字；解鎖後同步共享紀念冊，停用即停止讀寫，但不刪除既有雲端資料。年度日誌與分頁金鑰另行管理。紀念冊不保存對話、任務內容或心情；主動儲存的心情另行保存。不會因沒登入或休息而扣分。</small></p>
+      <p id="p4privacyNotice"><small>復原模式僅暫存於本頁。解鎖後需另外授權，才會讀取及儲存 Notion 心情。撤回授權會停止使用既有心情，並不刪除歷史紀錄。新加坡每天只保留最新一筆，當天重選並儲存會更新原紀錄，不另計次數；鎖定會收起心情。清除畫面選擇不刪除資料；「刪除今天已儲存的心情」會將當日紀錄移到 Notion 垃圾桶。選擇性保存固定偏好與紀念冊數字；解鎖後同步共享紀念冊，停用即停止讀寫，但不刪除既有雲端資料。年度日誌與分頁金鑰另行管理。紀念冊不保存對話、任務內容或心情；主動儲存的心情另行保存。不會因沒登入或休息而扣分。</small></p>
     </details>`;
   id('p3mood').closest('section').after(panel);
   function setText(name, value) {
@@ -714,7 +714,7 @@
   async function changeMood(method,data){
     if(moodWrite||moodRevision===null||moodConnection!=='ready')return;
     let key;try{key=sessionStorage.getItem('rafayel-companion-session-v2')}catch{}if(!key)return;
-    const controller=new AbortController();moodWrite=controller;
+    const controller=new AbortController();moodWrite=controller;render();
     const timeout=setTimeout(()=>controller.abort(),15000);
     try{
       const res=await fetch(moodURL,{method,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,revision:moodRevision}),signal:controller.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'});
